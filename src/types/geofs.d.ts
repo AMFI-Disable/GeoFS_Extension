@@ -20,6 +20,8 @@ export interface GeoFSAnimationValues {
   roll?: number;
   NAVGlideAngleDeviation?: number;
   NAVVNAV?: boolean;
+  NAV1CourseDeviation?: number;
+  NAVCourseDeviation?: number;
   airbrakesPosition?: number;
   night?: number | boolean;
   [key: string]: unknown;
