@@ -9,7 +9,12 @@
 
 ### Fixed
 
+- Added a 5-error per-module circuit breaker (`ModuleManager`), `pagehide` teardown cleanup, reference-counted throttle-axis suppression (`SimAdapter.acquireThrottleAxisSuppression`), blur/visibility key-release guards, and removed the `geofs.autopilot.turnOff` monkey-patch in favor of telemetry transition observation.
 - Overhauled **AP++** (`src/modules/autopilot-pp/`) to own all flight control axes directly via closed-loop PIDs with bumpless integrator seeding, airspeed gain scheduling, and category-aware aircraft limits (`controller.ts`), eliminating native `geofs.autopilot` conflicts that broke `SPD` throttle control and stalled `HDG` changes.
+
+### Changed
+
+- Replaced 60 Hz `.geofs-autopilot-bar` DOM polling with a debounced `MutationObserver` in `AnchorManager`, added `updateIntervalMs` module throttling and hidden-tab `TelemetryBus` gating, disabled idle `LightingShaderController` Cesium stages, switched the Side Panel to push-first sync, scoped `z-index` tiers (`10000–10600`), unified `sim:*` lifecycle events, and added priority keyboard interception in `KeybindManager`.
 - Fixed `SimAdapter.setThrottle` to always synchronize `controls.throttle`, `rawThrottle`, `manipulatorSetters.setThrottle`, and multi-engine throttle channels, and added `SimAdapter.setFlightControls` and `SimAdapter.getNativeFlightPlan`.
 - Applied small manual fuel changes to the simulator rigid body immediately. Verified the 100% to 10% change and restoration on a parked Piper Cub in live GeoFS V4.
 
