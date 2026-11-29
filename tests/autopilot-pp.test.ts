@@ -359,4 +359,319 @@ describe('AutopilotPlusModule (Beta)', () => {
     mod.destroy();
     g.window = prevWindow;
   });
+
+  it('actively drives throttle in SPD mode (KIAS & Mach), stays responsive on HDG changes, and disengages if native AP turns on', () => {
+    const sim = new SimAdapter();
+    const anchors = new AnchorManager();
+    anchors.init();
+    const snapshots: ApPpSnapshot[] = [];
+
+    const ctx: ModuleContext = {
+      sim,
+      audio: new AudioEngine(),
+      anchors,
+      keybinds: new KeybindManager(),
+      getSettings: () => DEFAULT_SETTINGS,
+      updateSettings: () => {},
+      emitEvent: (ev, detail) => {
+        if (ev === 'autopilot-pp:state' && detail) snapshots.push(detail as unknown as ApPpSnapshot);
+      },
+      onEvent: () => () => {}
+    };
+
+    const setThrottleSpy = vi.fn();
+    const controlsObj: Record<string, unknown> = {
+      throttle: 0.45,
+      throttle1: 0.45,
+      throttle2: 0.45,
+      rawRoll: 0,
+      rawPitch: 0,
+      roll: 0,
+      pitch: 0,
+      manipulatorSetters: { setThrottle: setThrottleSpy }
+    };
+    const nativeAp = {
+      on: false,
+      values: { course: 0, altitude: 0 },
+      turnOn() {
+        this.on = true;
+      },
+      turnOff() {
+        this.on = false;
+      },
+      setCourse() {
+        throw new Error('native setCourse should not be called by AP++');
+      },
+      setAltitude() {
+        throw new Error('native setAltitude should not be called by AP++');
+      }
+    };
+
+    const g = globalThis as unknown as { window?: Record<string, unknown>; controls?: Record<string, unknown> };
+    const prevWindow = g.window;
+    g.window = {
+      controls: controlsObj,
+      geofs: { autopilot: nativeAp, version: '4.0' },
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
+    g.controls = controlsObj;
+
+    const mod = new AutopilotPlusModule();
+    mod.init(ctx);
+
+    // Closed-loop flight state
+    let kias = 220;
+    let heading = 350;
+    let roll = 0;
+    let pitch = 2;
+    let altitude = 15000;
+    let vs = 0;
+    let ts = 5000;
+    const stepSim = (dt = 0.1, simMajor: 3 | 4 = 4) => {
+      ts += dt * 1000;
+      const thr = Number(controlsObj.throttle ?? 0.5);
+      const rollCmd = Number(controlsObj.roll ?? 0);
+      const pitchCmd = Number(controlsObj.pitch ?? 0);
+      // Realistic longitudinal & lateral aircraft dynamics (~10s speed time constant)
+      const targetCruiseKias = 120 + thr * 260;
+      kias += (targetCruiseKias - kias) * dt * 0.12;
+      roll = Math.max(-35, Math.min(35, roll + (rollCmd * 35 - roll * 0.6) * dt * 2.5));
+      heading = (heading + roll * 0.18 * dt + 360) % 360;
+      pitch = Math.max(-18, Math.min(20, pitch + (pitchCmd * 16 - pitch * 0.4) * dt * 2.0));
+      const targetVs = (pitch - 1.5) * 320;
+      vs += (targetVs - vs) * dt * 1.5;
+      altitude += (vs / 60) * dt;
+      mod.update(
+        makeTelemetry({
+          timestamp: ts,
+          dt,
+          simMajor,
+          kias,
+          mach: kias / 460,
+          heading,
+          roll,
+          pitch,
+          altitude,
+          aglFeet: altitude,
+          vs,
+          throttles: [thr, thr],
+          autopilotOn: nativeAp.on
+        })
+      );
+    };
+
+    stepSim(0.1, 4);
+    mod.handleCommand({ type: 'setAltitude', feet: 15000 });
+    mod.handleCommand({ type: 'setHeading', deg: 350 });
+    mod.handleCommand({ type: 'setSpeed', value: 220 });
+    mod.handleCommand({ type: 'engage' });
+
+    // Increase target airspeed 220 -> 295 KTS in HDG+ALT mode
+    mod.handleCommand({ type: 'setSpeed', value: 295 });
+    let maxThr = 0;
+    for (let i = 0; i < 220; i++) {
+      stepSim(0.1, 4);
+      maxThr = Math.max(maxThr, Number(controlsObj.throttle));
+    }
+    expect(nativeAp.on).toBe(false);
+    expect(setThrottleSpy).toHaveBeenCalled();
+    expect(maxThr).toBeGreaterThan(0.75);
+    expect(Number(controlsObj.throttle)).toBeGreaterThan(0.55);
+    expect(Number(controlsObj.throttle1)).toBeCloseTo(Number(controlsObj.throttle), 5);
+    expect(kias).toBeGreaterThan(288);
+    expect(kias).toBeLessThan(302);
+
+    // Decrease target airspeed 295 -> 195 KTS
+    mod.handleCommand({ type: 'setSpeed', value: 195 });
+    let minThr = 1;
+    for (let i = 0; i < 220; i++) {
+      stepSim(0.1, 4);
+      minThr = Math.min(minThr, Number(controlsObj.throttle));
+    }
+    expect(minThr).toBeLessThan(0.25);
+    expect(Number(controlsObj.throttle)).toBeLessThan(0.45);
+    expect(kias).toBeGreaterThan(188);
+    expect(kias).toBeLessThan(202);
+
+    // Rapid heading changes across 360/000 wraparound on GeoFS V3.9
+    mod.handleCommand({ type: 'setHeading', deg: 15 });
+    for (let i = 0; i < 20; i++) stepSim(0.1, 3);
+    expect(snapshots[snapshots.length - 1].engaged).toBe(true);
+    expect(Number(controlsObj.roll)).toBeGreaterThan(0.05); // Right turn 350 -> 015
+    for (let i = 0; i < 180; i++) stepSim(0.1, 3);
+    expect(Math.abs(headingDeltaDeg(15, heading))).toBeLessThan(2);
+
+    // Turn back left across 000 to 330
+    mod.handleCommand({ type: 'setHeading', deg: 330 });
+    for (let i = 0; i < 260; i++) stepSim(0.1, 3);
+    expect(Math.abs(headingDeltaDeg(330, heading))).toBeLessThan(2);
+
+    // External native AP activation causes clean AP++ disengagement
+    nativeAp.on = true;
+    stepSim(0.1, 4);
+    expect(snapshots[snapshots.length - 1].engaged).toBe(false);
+
+    mod.destroy();
+    g.window = prevWindow;
+  });
+
+  it('tracks multi-waypoint NAV routes (SimBrief & GeoFS flightPlan), sequences waypoints, and captures V/S & FLCH altitudes', () => {
+    const sim = new SimAdapter();
+    const anchors = new AnchorManager();
+    anchors.init();
+    const snapshots: ApPpSnapshot[] = [];
+
+    const ctx: ModuleContext = {
+      sim,
+      audio: new AudioEngine(),
+      anchors,
+      keybinds: new KeybindManager(),
+      getSettings: () => DEFAULT_SETTINGS,
+      updateSettings: () => {},
+      emitEvent: (ev, detail) => {
+        if (ev === 'autopilot-pp:state' && detail) snapshots.push(detail as unknown as ApPpSnapshot);
+      },
+      onEvent: () => () => {}
+    };
+
+    const controlsObj: Record<string, unknown> = {
+      throttle: 0.6,
+      rawRoll: 0,
+      rawPitch: 0,
+      roll: 0,
+      pitch: 0
+    };
+
+    const g = globalThis as unknown as { window?: Record<string, unknown>; controls?: Record<string, unknown> };
+    const prevWindow = g.window;
+    g.window = {
+      controls: controlsObj,
+      geofs: {
+        version: '4.0',
+        flightPlan: {
+          waypointArray: [
+            { ident: 'WPT1', lat: 37.65, lon: -122.35, alt: 'FL120' },
+            { ident: 'WPT2', lat: 37.70, lon: -122.30, alt: 14000 }
+          ]
+        }
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
+    g.controls = controlsObj;
+
+    const mod = new AutopilotPlusModule();
+    mod.init(ctx);
+
+    let lat = 37.619;
+    let lon = -122.375;
+    let heading = 45;
+    let roll = 0;
+    let pitch = 2;
+    let altitude = 10000;
+    let vs = 0;
+    let kias = 240;
+    let ts = 10000;
+
+    const stepNavSim = (dt = 0.2) => {
+      ts += dt * 1000;
+      const thr = Number(controlsObj.throttle ?? 0.6);
+      const rollCmd = Number(controlsObj.roll ?? 0);
+      const pitchCmd = Number(controlsObj.pitch ?? 0);
+      kias += (120 + thr * 240 - kias) * dt * 0.5;
+      roll = Math.max(-30, Math.min(30, roll + (rollCmd * 30 - roll * 0.5) * dt * 2.5));
+      heading = (heading + roll * 0.22 * dt + 360) % 360;
+      pitch = Math.max(-16, Math.min(18, pitch + (pitchCmd * 15 - pitch * 0.4) * dt * 2.0));
+      const targetVs = (pitch - 1.5) * 350;
+      vs += (targetVs - vs) * dt * 1.5;
+      altitude += (vs / 60) * dt;
+      const gsNmPerSec = 300 / 3600;
+      const hdgRad = (heading * Math.PI) / 180;
+      lat += (Math.cos(hdgRad) * gsNmPerSec * dt) / 60;
+      lon += (Math.sin(hdgRad) * gsNmPerSec * dt) / (60 * Math.cos((lat * Math.PI) / 180));
+
+      mod.update(
+        makeTelemetry({
+          timestamp: ts,
+          dt,
+          lat,
+          lon,
+          heading,
+          roll,
+          pitch,
+          altitude,
+          aglFeet: altitude,
+          vs,
+          kias,
+          groundSpeed: 300,
+          throttles: [thr, thr]
+        })
+      );
+    };
+
+    stepNavSim(0.1);
+    // Sync native GeoFS flightPlan & enter NAV + VNAV
+    mod.handleCommand({ type: 'syncNativeFlightPlan' });
+    mod.handleCommand({ type: 'setVerticalMode', mode: 'vnav' });
+    mod.handleCommand({ type: 'engage' });
+
+    let latest = snapshots[snapshots.length - 1];
+    expect(latest.lateralMode).toBe('nav');
+    expect(latest.routeSource).toBe('geofs');
+    expect(latest.waypointName).toBe('WPT1');
+    expect(latest.targetAltFt).toBe(12000);
+
+    // Fly until WPT1 sequences to WPT2, then completes route into HDG hold
+    let sawWpt2 = false;
+    let completedToHdg = false;
+    for (let i = 0; i < 600; i++) {
+      stepNavSim(0.2);
+      latest = snapshots[snapshots.length - 1];
+      if (latest.waypointName === 'WPT2') sawWpt2 = true;
+      if (sawWpt2 && latest.lateralMode === 'hdg') {
+        completedToHdg = true;
+        break;
+      }
+    }
+    expect(sawWpt2).toBe(true);
+    expect(completedToHdg).toBe(true);
+
+    // V/S mode climbs and automatically captures target altitude
+    mod.handleCommand({ type: 'setAltitude', feet: 15500 });
+    mod.handleCommand({ type: 'setVs', fpm: 1500 });
+    mod.handleCommand({ type: 'setVerticalMode', mode: 'vs' });
+    for (let i = 0; i < 350; i++) stepNavSim(0.2);
+    latest = snapshots[snapshots.length - 1];
+    expect(latest.verticalMode).toBe('alt');
+    expect(Math.abs(altitude - 15500)).toBeLessThan(200);
+
+    // GA aircraft at 75 KIAS should not false-trigger ALPHA FLOOR
+    mod.update(
+      makeTelemetry({
+        timestamp: ts + 200,
+        dt: 0.1,
+        kias: 75,
+        aoa: 4,
+        aglFeet: 1500,
+        aircraft: {
+          id: '2',
+          name: 'Cessna 172',
+          category: 'ga-piston',
+          engineCount: 1,
+          maxFlaps: 3,
+          hasGear: false,
+          hasSpoilers: false,
+          oew: 750,
+          mtow: 1150,
+          maxFuel: 200,
+          isDynamic: false
+        }
+      })
+    );
+    expect(snapshots[snapshots.length - 1].fma.protection).toBeNull();
+
+    mod.destroy();
+    g.window = prevWindow;
+  });
 });

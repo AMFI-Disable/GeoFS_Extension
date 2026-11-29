@@ -394,7 +394,7 @@ export function App() {
                         class="chip-btn active"
                         onClick={() =>
                           void sendApPpCommand(
-                            { type: 'setRoute', waypoints: simbriefOfp.waypoints },
+                            { type: 'setRoute', waypoints: simbriefOfp.waypoints, source: 'simbrief' },
                             activeTab?.id
                           )
                         }

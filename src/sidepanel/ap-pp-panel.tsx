@@ -163,6 +163,11 @@ export function ApPpPanel({ enabled, snapshot, tabId, onEnableBeta }: ApPpPanelP
             placeholder={ap?.speedMode === 'mach' ? String(ap.targetMach) : String(ap?.targetKias ?? 250)}
             value={spdInput}
             onInput={(e) => setSpdInput((e.target as HTMLInputElement).value)}
+            onBlur={() => {
+              const v = Number.parseFloat(spdInput);
+              if (Number.isFinite(v) && v > 0) send({ type: 'setSpeed', value: v });
+              setSpdInput('');
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 const v = Number.parseFloat(spdInput);
@@ -201,22 +206,29 @@ export function ApPpPanel({ enabled, snapshot, tabId, onEnableBeta }: ApPpPanelP
         </div>
 
         <div class="chip-group" style="margin-bottom:6px">
-          {(['hdg', 'latlon', 'hold', 'loc', 'off'] as const).map((m) => (
-            <button
-              type="button"
-              key={m}
-              class={`chip-btn ${ap?.lateralMode === m ? (m === 'off' ? 'is-disabled-state' : 'active') : ''}`}
-              onClick={() => send({ type: 'setLateralMode', mode: m })}
-            >
-              {m === 'latlon' ? 'LAT/LON' : m.toUpperCase()}
-            </button>
-          ))}
+          {(['hdg', 'nav', 'latlon', 'hold', 'loc', 'off'] as const).map((m) => {
+            const isSelected = m === 'nav' ? ap?.lateralMode === 'nav' || ap?.lateralMode === 'wpt' : ap?.lateralMode === m;
+            return (
+              <button
+                type="button"
+                key={m}
+                class={`chip-btn ${isSelected ? (m === 'off' ? 'is-disabled-state' : 'active') : ''}`}
+                onClick={() => send({ type: 'setLateralMode', mode: m })}
+              >
+                {m === 'latlon' ? 'LAT/LON' : m.toUpperCase()}
+              </button>
+            );
+          })}
         </div>
 
         <div class="field-row">
           <span>HDG {String(ap?.targetHdgDeg ?? 0).padStart(3, '0')}°</span>
           <div class="chip-group">
-            <button type="button" class="btn-sm" onClick={() => send({ type: 'setHeading', deg: (ap?.targetHdgDeg ?? 0) - 5 })}>
+            <button
+              type="button"
+              class="btn-sm"
+              onClick={() => send({ type: 'setHeading', deg: (((ap?.targetHdgDeg ?? 0) - 5) % 360 + 360) % 360 })}
+            >
               −5°
             </button>
             <input
@@ -226,6 +238,11 @@ export function ApPpPanel({ enabled, snapshot, tabId, onEnableBeta }: ApPpPanelP
               placeholder={String(ap?.targetHdgDeg ?? 0)}
               value={hdgInput}
               onInput={(e) => setHdgInput((e.target as HTMLInputElement).value)}
+              onBlur={() => {
+                const v = Number.parseFloat(hdgInput);
+                if (Number.isFinite(v)) send({ type: 'setHeading', deg: v });
+                setHdgInput('');
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   const v = Number.parseFloat(hdgInput);
@@ -234,9 +251,53 @@ export function ApPpPanel({ enabled, snapshot, tabId, onEnableBeta }: ApPpPanelP
                 }
               }}
             />
-            <button type="button" class="btn-sm" onClick={() => send({ type: 'setHeading', deg: (ap?.targetHdgDeg ?? 0) + 5 })}>
+            <button
+              type="button"
+              class="btn-sm"
+              onClick={() => send({ type: 'setHeading', deg: ((ap?.targetHdgDeg ?? 0) + 5) % 360 })}
+            >
               +5°
             </button>
+          </div>
+        </div>
+
+        <div class="field-row" style="margin-top:6px;gap:4px;flex-wrap:wrap">
+          <span style="font-size:10px;color:var(--muted)">
+            {ap?.routeLength
+              ? `FPLN ${ap.waypointName} (${(ap.routeIndex ?? 0) + 1}/${ap.routeLength})${
+                  ap.crossTrackErrorNm !== null && ap.crossTrackErrorNm !== undefined
+                    ? ` · XTE ${ap.crossTrackErrorNm >= 0 ? 'R' : 'L'}${Math.abs(ap.crossTrackErrorNm).toFixed(1)} NM`
+                    : ''
+                }`
+              : 'FPLN: No route loaded'}
+          </span>
+          <div class="chip-group" style="margin-left:auto">
+            <button type="button" class="chip-btn" onClick={() => send({ type: 'syncNativeFlightPlan' })}>
+              Sync GeoFS
+            </button>
+            {Boolean(ap?.routeLength) && (
+              <>
+                <button
+                  type="button"
+                  class="chip-btn"
+                  disabled={(ap?.routeIndex ?? 0) <= 0}
+                  onClick={() => send({ type: 'previousWaypoint' })}
+                >
+                  Prev
+                </button>
+                <button
+                  type="button"
+                  class="chip-btn"
+                  disabled={(ap?.routeIndex ?? 0) + 1 >= (ap?.routeLength ?? 0)}
+                  onClick={() => send({ type: 'advanceWaypoint' })}
+                >
+                  Next
+                </button>
+                <button type="button" class="chip-btn" onClick={() => send({ type: 'clearRoute' })}>
+                  Clear
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -349,6 +410,11 @@ export function ApPpPanel({ enabled, snapshot, tabId, onEnableBeta }: ApPpPanelP
               placeholder={String(ap?.targetAltFt ?? 10000)}
               value={altInput}
               onInput={(e) => setAltInput((e.target as HTMLInputElement).value)}
+              onBlur={() => {
+                const v = Number.parseFloat(altInput);
+                if (Number.isFinite(v)) send({ type: 'setAltitude', feet: v });
+                setAltInput('');
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   const v = Number.parseFloat(altInput);
@@ -384,6 +450,14 @@ export function ApPpPanel({ enabled, snapshot, tabId, onEnableBeta }: ApPpPanelP
               placeholder="fpm"
               value={vsInput}
               onInput={(e) => setVsInput((e.target as HTMLInputElement).value)}
+              onBlur={() => {
+                const trimmed = vsInput.trim();
+                if (trimmed) {
+                  const v = Number.parseFloat(trimmed);
+                  if (Number.isFinite(v)) send({ type: 'setVs', fpm: v });
+                  setVsInput('');
+                }
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   const trimmed = vsInput.trim();
