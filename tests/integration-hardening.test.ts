@@ -366,4 +366,56 @@ describe('Integration Hardening — Phase 1', () => {
 
     await manager.destroyAll();
   });
+
+  it('evaluates KeybindManager interceptors by priority and blocks lower-priority hotkeys when consumed', () => {
+    const g = globalThis as unknown as { window?: EventTarget };
+    const prevWindow = g.window;
+    const mockWindow = new EventTarget();
+    g.window = mockWindow;
+
+    try {
+      const keybinds = new KeybindManager();
+      const order: string[] = [];
+      const hotkeySpy = vi.fn();
+      keybinds.register('hotkey', 'Alt+A', hotkeySpy);
+      keybinds.registerInterceptor('low', 10, () => {
+        order.push('low');
+        return false;
+      });
+      keybinds.registerInterceptor('high', 100, (e) => {
+        order.push('high');
+        return e.code === 'KeyA' && e.altKey;
+      });
+      keybinds.start();
+
+      const ev = new Event('keydown') as unknown as KeyboardEvent & {
+        code: string;
+        key: string;
+        altKey: boolean;
+        ctrlKey: boolean;
+        shiftKey: boolean;
+        metaKey: boolean;
+        repeat: boolean;
+        stopPropagation: () => void;
+        stopImmediatePropagation: () => void;
+      };
+      ev.code = 'KeyA';
+      ev.key = 'a';
+      ev.altKey = true;
+      ev.ctrlKey = false;
+      ev.shiftKey = false;
+      ev.metaKey = false;
+      ev.repeat = false;
+      ev.stopPropagation = vi.fn();
+      ev.stopImmediatePropagation = vi.fn();
+
+      mockWindow.dispatchEvent(ev);
+      expect(order).toEqual(['high']);
+      expect(hotkeySpy).not.toHaveBeenCalled();
+
+      keybinds.destroy();
+    } finally {
+      g.window = prevWindow;
+    }
+  });
 });

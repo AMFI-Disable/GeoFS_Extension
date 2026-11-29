@@ -5,25 +5,40 @@ const OVERLAY_ID = 'geofs-ext-shortcut-overlay';
 export class ShortcutOverlay {
   private el: HTMLDivElement | null = null;
   private keyListener: ((e: KeyboardEvent) => void) | null = null;
+  private unregisterInterceptor: (() => void) | null = null;
   private getKeybinds: () => Partial<KeybindConfig> | undefined;
 
   constructor(getKeybinds: () => Partial<KeybindConfig> | undefined) {
     this.getKeybinds = getKeybinds;
   }
 
-  public attach(): void {
-    if (this.keyListener) return;
-    this.keyListener = (e: KeyboardEvent) => {
+  public attach(
+    registerInterceptor?: (id: string, priority: number, handler: (e: KeyboardEvent) => boolean) => () => void
+  ): void {
+    if (this.keyListener || this.unregisterInterceptor) return;
+    const handleKey = (e: KeyboardEvent): boolean => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
-        return;
+        return false;
       }
       if (e.key === '?' || (e.shiftKey && e.key === '/')) {
-        e.preventDefault();
         this.toggle();
-      } else if (e.key === 'Escape' && this.el && !this.el.hidden) {
-        this.hide();
+        return true;
       }
+      if (e.key === 'Escape' && this.el && !this.el.hidden) {
+        this.hide();
+        return true;
+      }
+      return false;
+    };
+
+    if (registerInterceptor) {
+      this.unregisterInterceptor = registerInterceptor('shortcut-overlay', 100, handleKey);
+      return;
+    }
+
+    this.keyListener = (e: KeyboardEvent) => {
+      if (handleKey(e)) e.preventDefault();
     };
     window.addEventListener('keydown', this.keyListener);
   }
@@ -102,6 +117,8 @@ export class ShortcutOverlay {
   }
 
   public dispose(): void {
+    this.unregisterInterceptor?.();
+    this.unregisterInterceptor = null;
     if (this.keyListener) {
       window.removeEventListener('keydown', this.keyListener);
       this.keyListener = null;

@@ -151,6 +151,7 @@ export function detectGeoFSKeyCollision(combo: string): string | null {
 export class KeybindManager {
   public readonly os: OsPlatform = detectOsPlatform();
   private bindings = new Map<string, { combo: string; handler: () => void }>();
+  private interceptors: Array<{ id: string; priority: number; handler: (e: KeyboardEvent) => boolean }> = [];
   private consumedCodes = new Set<string>();
   private listening = false;
 
@@ -159,6 +160,15 @@ export class KeybindManager {
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
       return;
+    }
+    for (const interceptor of this.interceptors) {
+      if (interceptor.handler(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        if (e.code) this.consumedCodes.add(e.code);
+        return;
+      }
     }
     for (const entry of this.bindings.values()) {
       if (matchesKeyEvent(e, entry.combo)) {
@@ -200,6 +210,15 @@ export class KeybindManager {
     return () => this.bindings.delete(id);
   }
 
+  public registerInterceptor(id: string, priority: number, handler: (e: KeyboardEvent) => boolean): () => void {
+    this.interceptors = this.interceptors.filter((item) => item.id !== id);
+    this.interceptors.push({ id, priority, handler });
+    this.interceptors.sort((a, b) => b.priority - a.priority);
+    return () => {
+      this.interceptors = this.interceptors.filter((item) => item.id !== id);
+    };
+  }
+
   public updateCombo(id: string, combo: string): void {
     const existing = this.bindings.get(id);
     if (existing) existing.combo = combo;
@@ -215,5 +234,6 @@ export class KeybindManager {
     }
     this.consumedCodes.clear();
     this.bindings.clear();
+    this.interceptors = [];
   }
 }

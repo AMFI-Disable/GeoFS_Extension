@@ -38,7 +38,9 @@ export class SimUtilitiesModule implements IModule {
   public init(context: ModuleContext): void {
     this.ctx = context;
     this.cameraReset.attach();
-    this.shortcutOverlay.attach();
+    this.shortcutOverlay.attach(
+      context.keybinds?.registerInterceptor ? context.keybinds.registerInterceptor.bind(context.keybinds) : undefined
+    );
     this.onSettingsChange(context.getSettings());
 
     this.pushbackEventHandler = (e: Event) => {
