@@ -442,6 +442,9 @@ export class LightingShaderController {
     }
     for (let i = sc; i < MAX_SPOTS; i++) this.spotPosArr[i].w = 0;
     this.spotCount = sc;
+    if (this.stage) {
+      this.stage.enabled = (lc > 0 || rc > 0 || sc > 0) && intensity > 0.01 && dayFactor < 0.99;
+    }
   }
 
   public setEnabled(enabled: boolean): void {

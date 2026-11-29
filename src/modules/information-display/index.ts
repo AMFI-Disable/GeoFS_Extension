@@ -37,6 +37,7 @@ export class InformationDisplayModule implements IModule {
   public readonly description = 'GeoFS Native HUD telemetry grid with registry badge, trend indicators, glideslope, and multi-engine % THR.';
   public readonly supportedMajors = [3, 4] as const;
   public readonly defaultEnabled = true;
+  public readonly updateIntervalMs = 100;
 
   private rootEl: HTMLDivElement | null = null;
   private unmountTab: (() => void) | null = null;

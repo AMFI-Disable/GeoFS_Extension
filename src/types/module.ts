@@ -86,6 +86,7 @@ export interface IModule {
   readonly description: string;
   readonly supportedMajors: readonly SimMajorVersion[];
   readonly defaultEnabled: boolean;
+  readonly updateIntervalMs?: number;
 
   init(context: ModuleContext): Promise<void> | void;
   update?(telemetry: FlightTelemetry): void;

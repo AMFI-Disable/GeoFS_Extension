@@ -206,6 +206,7 @@ export class ChecklistSystemModule implements IModule {
   public readonly description = '4 mandatory flight-gate checklists with live auto-checks, situational guide & emergency QRH overrides.';
   public readonly supportedMajors = [3, 4] as const;
   public readonly defaultEnabled = true;
+  public readonly updateIntervalMs = 100;
 
   private ctx: ModuleContext | null = null;
   private rootEl: HTMLDivElement | null = null;

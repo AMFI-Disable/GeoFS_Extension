@@ -6,6 +6,7 @@ export class ModuleManager {
   private active = new Set<string>();
   private eventBus = new Map<string, Set<(detail: unknown) => void>>();
   private consecutiveErrors = new Map<string, number>();
+  private lastUpdateMs = new Map<string, number>();
   private readonly maxConsecutiveErrors = 5;
 
   private settingsUpdate = Promise.resolve();
@@ -83,6 +84,7 @@ export class ModuleManager {
 
     try {
       this.consecutiveErrors.delete(id);
+      this.lastUpdateMs.delete(id);
       await mod.init(ctx);
       this.active.add(id);
     } catch (err) {
@@ -98,6 +100,7 @@ export class ModuleManager {
     const mod = this.registry.get(id);
     if (!mod || !this.active.has(id)) return;
     this.consecutiveErrors.delete(id);
+    this.lastUpdateMs.delete(id);
 
     try {
       await mod.destroy();
@@ -116,6 +119,13 @@ export class ModuleManager {
     for (const id of Array.from(this.active)) {
       const mod = this.registry.get(id);
       if (!mod?.update) continue;
+      if (mod.updateIntervalMs && mod.updateIntervalMs > 0) {
+        const prev = this.lastUpdateMs.get(id);
+        if (prev !== undefined && telemetry.timestamp - prev < mod.updateIntervalMs) {
+          continue;
+        }
+        this.lastUpdateMs.set(id, telemetry.timestamp);
+      }
       try {
         mod.update(telemetry);
         this.consecutiveErrors.set(id, 0);

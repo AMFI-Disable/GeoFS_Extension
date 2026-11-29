@@ -7,6 +7,7 @@ export class TelemetryBus {
   private listeners = new Set<TelemetryListener>();
   private rafId: number | null = null;
   private lastTickMs = 0;
+  private lastHiddenDispatchMs = 0;
   private lastSnapshot: FlightTelemetry | null = null;
 
   constructor(
@@ -18,6 +19,11 @@ export class TelemetryBus {
     if (this.rafId !== null) return;
     this.lastTickMs = performance.now();
     const loop = (now: number) => {
+      if (typeof document !== 'undefined' && document.hidden && now - this.lastHiddenDispatchMs < 250) {
+        this.rafId = requestAnimationFrame(loop);
+        return;
+      }
+      this.lastHiddenDispatchMs = now;
       const dt = Math.max(0.001, Math.min((now - this.lastTickMs) / 1000, 0.25));
       this.lastTickMs = now;
       const snapshot = this.sim.buildTelemetrySnapshot(dt, this.simMajor);

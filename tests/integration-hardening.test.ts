@@ -6,6 +6,7 @@ import { KeyboardTranslator } from '../src/core/keyboard-translator';
 import { ModuleManager } from '../src/core/module-manager';
 import { SimAdapter } from '../src/core/sim-adapter';
 import { installAircraftSounds } from '../src/modules/realism-pack/aircraft-sounds';
+import { LightingShaderController } from '../src/modules/realism-pack/lighting/light-shader';
 import type { FlightTelemetry, IModule } from '../src/types/module';
 import { DEFAULT_SETTINGS } from '../src/types/settings';
 
@@ -271,6 +272,68 @@ describe('Integration Hardening — Phase 1', () => {
       anchors.destroy();
     } finally {
       g.document = prevDocument;
+    }
+  });
+
+  it('throttles modules with updateIntervalMs while dispatching frame-rate modules every tick, and disables idle LightingShader stage', async () => {
+    const anchors = new AnchorManager();
+    const manager = new ModuleManager(4, {
+      sim: new SimAdapter(),
+      audio: new AudioEngine(),
+      anchors,
+      keybinds: new KeybindManager(),
+      getSettings: () => DEFAULT_SETTINGS,
+      updateSettings: () => {}
+    });
+
+    let fastCount = 0;
+    let slowCount = 0;
+    manager.register({
+      id: 'fast-mod',
+      name: 'Fast',
+      description: 'Frame rate',
+      supportedMajors: [4],
+      defaultEnabled: true,
+      init: () => {},
+      update: () => { fastCount++; },
+      destroy: () => {}
+    });
+    manager.register({
+      id: 'slow-mod',
+      name: 'Slow',
+      description: '10Hz',
+      supportedMajors: [4],
+      defaultEnabled: true,
+      updateIntervalMs: 100,
+      init: () => {},
+      update: () => { slowCount++; },
+      destroy: () => {}
+    });
+    await manager.enable('fast-mod');
+    await manager.enable('slow-mod');
+
+    for (let i = 0; i < 10; i++) {
+      manager.dispatchTelemetry(makeTelemetry({ timestamp: 1000 + i * 16 }));
+    }
+    expect(fastCount).toBe(10);
+    expect(slowCount).toBe(2); // t=1000 and t=1112
+
+    // Idle LightingShaderController disables its Cesium stage when lights are empty or daytime
+    const g = globalThis as unknown as { window?: unknown };
+    const prevWindow = g.window;
+    g.window = {};
+    try {
+      const shader = new LightingShaderController();
+      const fakeStage = { enabled: true };
+      (shader as unknown as { stage: { enabled: boolean } }).stage = fakeStage;
+      shader.setData([], [], [], 1.5, 0.0);
+      expect(fakeStage.enabled).toBe(false);
+      shader.setData([{ x: 1, y: 2, z: 3, w: 1, r: 1, g: 1, b: 1 }], [], [], 1.5, 0.0);
+      expect(fakeStage.enabled).toBe(true);
+      shader.setData([{ x: 1, y: 2, z: 3, w: 1, r: 1, g: 1, b: 1 }], [], [], 1.5, 1.0);
+      expect(fakeStage.enabled).toBe(false);
+    } finally {
+      g.window = prevWindow;
     }
   });
 });

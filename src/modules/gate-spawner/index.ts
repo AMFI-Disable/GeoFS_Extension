@@ -126,6 +126,7 @@ export class GateSpawnerModule implements IModule {
   public readonly description = 'Spawn parked at real airport gates/stands worldwide with size & category filters.';
   public readonly supportedMajors = [3, 4] as const;
   public readonly defaultEnabled = true;
+  public readonly updateIntervalMs = 100;
 
   private ctx: ModuleContext | null = null;
   private unmountTab: (() => void) | null = null;
