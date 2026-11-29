@@ -128,17 +128,23 @@ export class WalkaroundController {
     this.heldKeys.delete(e.code);
   };
 
+  private onBlur = (): void => {
+    this.heldKeys.clear();
+  };
+
   private attachListeners(): void {
     if (this.listenersAttached || typeof document === 'undefined') return;
-    document.addEventListener('keydown', this.onKeyDown, { capture: true });
-    document.addEventListener('keyup', this.onKeyUp, { capture: true });
+    document.addEventListener?.('keydown', this.onKeyDown, { capture: true });
+    document.addEventListener?.('keyup', this.onKeyUp, { capture: true });
+    if (typeof window !== 'undefined') window.addEventListener?.('blur', this.onBlur);
     this.listenersAttached = true;
   }
 
   private detachListeners(): void {
     if (!this.listenersAttached || typeof document === 'undefined') return;
-    document.removeEventListener('keydown', this.onKeyDown, { capture: true });
-    document.removeEventListener('keyup', this.onKeyUp, { capture: true });
+    document.removeEventListener?.('keydown', this.onKeyDown, { capture: true });
+    document.removeEventListener?.('keyup', this.onKeyUp, { capture: true });
+    if (typeof window !== 'undefined') window.removeEventListener?.('blur', this.onBlur);
     this.listenersAttached = false;
   }
 

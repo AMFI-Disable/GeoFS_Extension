@@ -157,18 +157,36 @@ export class KeyboardTranslator {
     this.activeTranslations.clear();
   }
 
+  private onBlur = () => {
+    this.releaseAllActive();
+  };
+
+  private onVisibilityChange = () => {
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.releaseAllActive();
+    }
+  };
+
   public start(): void {
     if (this.listening || typeof window === 'undefined') return;
-    window.addEventListener('keydown', this.onKeyDown, { capture: true });
-    window.addEventListener('keyup', this.onKeyUp, { capture: true });
+    window.addEventListener?.('keydown', this.onKeyDown, { capture: true });
+    window.addEventListener?.('keyup', this.onKeyUp, { capture: true });
+    window.addEventListener?.('blur', this.onBlur);
+    if (typeof document !== 'undefined') {
+      document.addEventListener?.('visibilitychange', this.onVisibilityChange);
+    }
     this.listening = true;
   }
 
   public destroy(): void {
     this.releaseAllActive();
     if (this.listening && typeof window !== 'undefined') {
-      window.removeEventListener('keydown', this.onKeyDown, { capture: true });
-      window.removeEventListener('keyup', this.onKeyUp, { capture: true });
+      window.removeEventListener?.('keydown', this.onKeyDown, { capture: true });
+      window.removeEventListener?.('keyup', this.onKeyUp, { capture: true });
+      window.removeEventListener?.('blur', this.onBlur);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener?.('visibilitychange', this.onVisibilityChange);
+      }
       this.listening = false;
     }
   }

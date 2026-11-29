@@ -181,17 +181,23 @@ export class SlewModeController {
     this.heldKeys.delete(e.code);
   };
 
+  private onBlur = (): void => {
+    this.heldKeys.clear();
+  };
+
   private attachKeyListeners(): void {
     if (this.listenersAttached || typeof document === 'undefined') return;
-    document.addEventListener('keydown', this.onKeyDown);
-    document.addEventListener('keyup', this.onKeyUp);
+    document.addEventListener?.('keydown', this.onKeyDown);
+    document.addEventListener?.('keyup', this.onKeyUp);
+    if (typeof window !== 'undefined') window.addEventListener?.('blur', this.onBlur);
     this.listenersAttached = true;
   }
 
   private detachKeyListeners(): void {
     if (!this.listenersAttached || typeof document === 'undefined') return;
-    document.removeEventListener('keydown', this.onKeyDown);
-    document.removeEventListener('keyup', this.onKeyUp);
+    document.removeEventListener?.('keydown', this.onKeyDown);
+    document.removeEventListener?.('keyup', this.onKeyUp);
+    if (typeof window !== 'undefined') window.removeEventListener?.('blur', this.onBlur);
     this.listenersAttached = false;
   }
 

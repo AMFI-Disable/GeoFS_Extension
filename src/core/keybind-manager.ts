@@ -182,11 +182,16 @@ export class KeybindManager {
     }
   };
 
+  private onBlur = () => {
+    this.consumedCodes.clear();
+  };
+
   public start(): void {
     if (this.listening || typeof window === 'undefined') return;
-    window.addEventListener('keydown', this.onKeyDown, { capture: true });
-    window.addEventListener('keypress', this.onKeyPressOrUp, { capture: true });
-    window.addEventListener('keyup', this.onKeyPressOrUp, { capture: true });
+    window.addEventListener?.('keydown', this.onKeyDown, { capture: true });
+    window.addEventListener?.('keypress', this.onKeyPressOrUp, { capture: true });
+    window.addEventListener?.('keyup', this.onKeyPressOrUp, { capture: true });
+    window.addEventListener?.('blur', this.onBlur);
     this.listening = true;
   }
 
@@ -202,9 +207,10 @@ export class KeybindManager {
 
   public destroy(): void {
     if (this.listening && typeof window !== 'undefined') {
-      window.removeEventListener('keydown', this.onKeyDown, { capture: true });
-      window.removeEventListener('keypress', this.onKeyPressOrUp, { capture: true });
-      window.removeEventListener('keyup', this.onKeyPressOrUp, { capture: true });
+      window.removeEventListener?.('keydown', this.onKeyDown, { capture: true });
+      window.removeEventListener?.('keypress', this.onKeyPressOrUp, { capture: true });
+      window.removeEventListener?.('keyup', this.onKeyPressOrUp, { capture: true });
+      window.removeEventListener?.('blur', this.onBlur);
       this.listening = false;
     }
     this.consumedCodes.clear();

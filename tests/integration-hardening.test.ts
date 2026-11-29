@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AnchorManager } from '../src/core/anchor-manager';
 import { AudioEngine } from '../src/core/audio-engine';
 import { KeybindManager } from '../src/core/keybind-manager';
+import { KeyboardTranslator } from '../src/core/keyboard-translator';
 import { ModuleManager } from '../src/core/module-manager';
 import { SimAdapter } from '../src/core/sim-adapter';
 import { installAircraftSounds } from '../src/modules/realism-pack/aircraft-sounds';
@@ -162,5 +163,72 @@ describe('Integration Hardening — Phase 1', () => {
     soundsHandle?.restore();
 
     g.window = prevWindow;
+  });
+
+  it('releases active translated keys and keybind consumed codes on window blur', () => {
+    const g = globalThis as unknown as {
+      window?: EventTarget;
+      document?: EventTarget;
+      KeyboardEvent?: typeof KeyboardEvent;
+    };
+    const prevWindow = g.window;
+    const prevDocument = g.document;
+    const prevKeyboardEvent = g.KeyboardEvent;
+
+    const mockWindow = new EventTarget();
+    const mockDocument = new EventTarget();
+    const dispatched: Array<{ type: string; code: string }> = [];
+    const origDocDispatch = mockDocument.dispatchEvent.bind(mockDocument);
+    mockDocument.dispatchEvent = (ev: Event) => {
+      dispatched.push({ type: ev.type, code: (ev as unknown as { code?: string }).code ?? '' });
+      return origDocDispatch(ev);
+    };
+
+    g.window = mockWindow;
+    g.document = mockDocument;
+    if (!g.KeyboardEvent) {
+      g.KeyboardEvent = class MockKeyboardEvent extends Event {
+        public code: string;
+        constructor(type: string, init?: KeyboardEventInit) {
+          super(type, init);
+          this.code = init?.code ?? '';
+        }
+      } as unknown as typeof KeyboardEvent;
+    }
+
+    try {
+      const translator = new KeyboardTranslator();
+      translator.updateConfig({
+        enabled: true,
+        osProfile: 'mac',
+        macKeyboardType: 'macbook',
+        customRemaps: {}
+      });
+      translator.start();
+
+      const keybinds = new KeybindManager();
+      keybinds.register('test-bind', 'Alt+A', vi.fn());
+      keybinds.start();
+
+      const activeMap = (
+        translator as unknown as { activeTranslations: Map<string, { key: string; code: string; keyCode: number }> }
+      ).activeTranslations;
+      activeMap.set('ArrowUp', { key: 'PageUp', code: 'PageUp', keyCode: 33 });
+
+      const consumedSet = (keybinds as unknown as { consumedCodes: Set<string> }).consumedCodes;
+      consumedSet.add('KeyA');
+
+      mockWindow.dispatchEvent(new Event('blur'));
+      expect(activeMap.size).toBe(0);
+      expect(consumedSet.size).toBe(0);
+      expect(dispatched.some((d) => d.type === 'keyup' && d.code === 'PageUp')).toBe(true);
+
+      translator.destroy();
+      keybinds.destroy();
+    } finally {
+      g.window = prevWindow;
+      g.document = prevDocument;
+      g.KeyboardEvent = prevKeyboardEvent;
+    }
   });
 });
