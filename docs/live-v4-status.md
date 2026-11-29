@@ -3,7 +3,7 @@
 > [!CAUTION]
 > **Educational And Fair-Play Disclaimer**: Use this extension for education and single-player simulation. Respect GeoFS subscriptions, ad-reward entitlements, multiplayer rules, and access controls.
 
-Tracker updated November 29, 2026. Checked items have live evidence from the builds documented below.
+Tracker updated November 30, 2026. Checked items have live evidence from the builds documented below.
 
 ## Live Verification Checklist
 
@@ -109,3 +109,18 @@ the target speed and LANDING label beside OP ENG. At 1280 × 800 and
 1920 × 1080, all four controls had visible, non-overlapping bounds. The speed
 field measured 50 × 25 px and OP ENG measured 72 × 28 px. The aircraft still
 met the parked conditions after the layout checks.
+
+## November 30 Piper Cub Checklist
+
+On live GeoFS V4, a fresh Chromium profile loaded the unpacked build from
+`e394f80`. Activating the PRE-T/O parking brake row set the native
+`controls.parkingBrake` value to 1. The row then reported
+`aria-checked="true"` while the Piper Cub remained on the ground.
+
+The beacon/landing light row showed “Control unavailable — toggle manually
+in GeoFS” and remained unchecked. The simulator exposed no light value in
+`geofs.animation.values.lights` during this check. The Piper Cub checklist
+had no flap or gear control. The combined PRE-T/O actuation item remains open.
+
+在 GeoFS V4 的 Piper Cub 上，点击起飞前检查单中的停机刹车后，模拟器确认刹车已启用。
+灯光操作显示不可用，检查项保持未勾选。该机型的检查单没有襟翼或起落架控制项。
