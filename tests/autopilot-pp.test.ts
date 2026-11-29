@@ -674,4 +674,133 @@ describe('AutopilotPlusModule', () => {
     mod.destroy();
     g.window = prevWindow;
   });
+
+  it('synchronizes HDG/SPD/ALT/VS/NAV bidirectionally with native GeoFS instruments, tracks LOC, and converts KTS/Mach cleanly', () => {
+    const sim = new SimAdapter();
+    const anchors = new AnchorManager();
+    anchors.init();
+    const snapshots: ApPpSnapshot[] = [];
+
+    const ctx: ModuleContext = {
+      sim,
+      audio: new AudioEngine(),
+      anchors,
+      keybinds: new KeybindManager(),
+      getSettings: () => DEFAULT_SETTINGS,
+      updateSettings: () => {},
+      emitEvent: (ev, detail) => {
+        if (ev === 'autopilot-pp:state' && detail) snapshots.push(detail as unknown as ApPpSnapshot);
+      },
+      onEvent: () => () => {}
+    };
+
+    const nativeAp = {
+      on: false,
+      speedMode: 'kias',
+      values: { course: 90, speed: 250, altitude: 10000, verticalSpeed: 0 }
+    };
+    const nativeFlightPlan = {
+      selectedWaypoint: 0,
+      waypointArray: [] as Array<{ ident: string; lat: number; lon: number; alt?: number }>
+    };
+    const animValues: Record<string, unknown> = { NAV1CourseDeviation: 1.5 };
+    const controlsObj: Record<string, unknown> = {
+      throttle: 0.6,
+      rawRoll: 0,
+      rawPitch: 0,
+      roll: 0,
+      pitch: 0
+    };
+
+    const g = globalThis as unknown as { window?: Record<string, unknown>; controls?: Record<string, unknown> };
+    const prevWindow = g.window;
+    g.window = {
+      controls: controlsObj,
+      geofs: {
+        version: '4.0',
+        autopilot: nativeAp,
+        flightPlan: nativeFlightPlan,
+        animation: { values: animValues }
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
+    g.controls = controlsObj;
+
+    const mod = new AutopilotPlusModule();
+    mod.init(ctx);
+    mod.update(makeTelemetry({ timestamp: 1000, altitude: 30000, kias: 280, heading: 90 }));
+
+    // 1. AP++ -> Native push without turning on native AP
+    mod.handleCommand({ type: 'setHeading', deg: 215 });
+    mod.handleCommand({ type: 'setSpeed', value: 280 });
+    mod.handleCommand({ type: 'setAltitude', feet: 30000 });
+    mod.handleCommand({ type: 'setVs', fpm: 1200 });
+    expect(nativeAp.on).toBe(false);
+    expect(nativeAp.values.course).toBe(215);
+    expect(nativeAp.values.speed).toBe(280);
+    expect(nativeAp.values.altitude).toBe(30000);
+    expect(nativeAp.values.verticalSpeed).toBe(1200);
+    expect(snapshots[snapshots.length - 1].nativeSynced).toBe(true);
+
+    // 2. Smooth KTS <-> MACH conversion at 30,000 ft (280 KTS ≈ M 0.78)
+    mod.handleCommand({ type: 'setSpeedMode', mode: 'mach' });
+    let latest = snapshots[snapshots.length - 1];
+    expect(latest.speedMode).toBe('mach');
+    expect(latest.targetMach).toBeGreaterThan(0.75);
+    expect(latest.targetMach).toBeLessThan(0.81);
+    expect(nativeAp.speedMode).toBe('mach');
+
+    mod.handleCommand({ type: 'setSpeedMode', mode: 'kts' });
+    latest = snapshots[snapshots.length - 1];
+    expect(latest.speedMode).toBe('kts');
+    expect(latest.targetKias).toBeGreaterThan(270);
+    expect(latest.targetKias).toBeLessThan(290);
+
+    // 3. Native -> AP++ external pull without echo loops
+    nativeAp.values.course = 310;
+    nativeAp.values.speed = 305;
+    nativeAp.values.altitude = 34000;
+    nativeAp.values.verticalSpeed = -800;
+    mod.update(makeTelemetry({ timestamp: 1300, altitude: 30000, kias: 280, heading: 90 }));
+    latest = snapshots[snapshots.length - 1];
+    expect(latest.targetHdgDeg).toBe(310);
+    expect(latest.targetKias).toBe(305);
+    expect(latest.targetAltFt).toBe(34000);
+    expect(latest.targetVsFpm).toBe(-800);
+
+    // 4. Live native flightPlan creation auto-syncs into AP++ NAV
+    nativeFlightPlan.waypointArray = [
+      { ident: 'FIXA', lat: 37.7, lon: -122.3, alt: 12000 },
+      { ident: 'FIXB', lat: 37.8, lon: -122.2, alt: 14000 }
+    ];
+    mod.update(makeTelemetry({ timestamp: 1600, altitude: 30000, kias: 280, heading: 90 }));
+    latest = snapshots[snapshots.length - 1];
+    expect(latest.lateralMode).toBe('nav');
+    expect(latest.routeSource).toBe('geofs');
+    expect(latest.waypointName).toBe('FIXA');
+    expect(nativeFlightPlan.selectedWaypoint).toBe(0);
+
+    // 5. LOC localizer deviation tracking steers right for positive course deviation
+    mod.handleCommand({ type: 'setHeading', deg: 280 });
+    mod.handleCommand({ type: 'setLateralMode', mode: 'loc' });
+    mod.handleCommand({ type: 'engage' });
+    mod.update(makeTelemetry({ timestamp: 1900, dt: 0.1, heading: 280, roll: 0 }));
+    expect(Number(controlsObj.roll)).toBeGreaterThan(0.05);
+
+    // 6. Smart mode activation from 'off'
+    mod.handleCommand({ type: 'setSpeedMode', mode: 'off' });
+    mod.handleCommand({ type: 'setLateralMode', mode: 'off' });
+    mod.handleCommand({ type: 'setVerticalMode', mode: 'off' });
+    mod.handleCommand({ type: 'setSpeed', value: 240 });
+    mod.handleCommand({ type: 'setHeading', deg: 180 });
+    mod.handleCommand({ type: 'setAltitude', feet: 18000 });
+    latest = snapshots[snapshots.length - 1];
+    expect(latest.speedMode).toBe('kts');
+    expect(latest.lateralMode).toBe('hdg');
+    expect(latest.verticalMode).toBe('alt');
+
+    mod.destroy();
+    g.window = prevWindow;
+  });
 });
