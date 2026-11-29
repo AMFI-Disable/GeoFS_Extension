@@ -7,6 +7,8 @@ import { ModuleManager } from '../src/core/module-manager';
 import { SimAdapter } from '../src/core/sim-adapter';
 import { installAircraftSounds } from '../src/modules/realism-pack/aircraft-sounds';
 import { LightingShaderController } from '../src/modules/realism-pack/lighting/light-shader';
+import { RealismPackModule } from '../src/modules/realism-pack';
+import { VisualsLightingModule } from '../src/modules/visuals-lighting';
 import type { FlightTelemetry, IModule } from '../src/types/module';
 import { DEFAULT_SETTINGS } from '../src/types/settings';
 
@@ -335,5 +337,33 @@ describe('Integration Hardening — Phase 1', () => {
     } finally {
       g.window = prevWindow;
     }
+  });
+
+  it('disposes Cesium stages safely when sim:webgl-lost is emitted via ModuleManager', async () => {
+    const anchors = new AnchorManager();
+    const manager = new ModuleManager(4, {
+      sim: new SimAdapter(),
+      audio: new AudioEngine(),
+      anchors,
+      keybinds: new KeybindManager(),
+      getSettings: () => DEFAULT_SETTINGS,
+      updateSettings: () => {}
+    });
+
+    const realism = new RealismPackModule();
+    const visuals = new VisualsLightingModule();
+    manager.register(realism);
+    manager.register(visuals);
+    await manager.enable('realism-pack');
+    await manager.enable('visuals-lighting');
+
+    const removeStageSpy = vi.fn();
+    (realism as unknown as { stage: { enabled: boolean }; removeStage: () => void }).stage = { enabled: true };
+    (realism as unknown as { removeStage: () => void }).removeStage = removeStageSpy;
+
+    expect(() => manager.emit('sim:webgl-lost')).not.toThrow();
+    expect(removeStageSpy).toHaveBeenCalledTimes(1);
+
+    await manager.destroyAll();
   });
 });

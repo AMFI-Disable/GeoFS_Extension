@@ -165,6 +165,7 @@ export class RealismPackModule implements IModule {
   private checkedAircraftSounds = false;
   private unmountTab: (() => void) | null = null;
   private syncHudTab: (() => void) | null = null;
+  private unsubWebgl: (() => void) | null = null;
   private genericGpws = new GenericGpwsController((alert) => {
     if (alert.kind === 'warning') {
       this.ctx?.anchors.showToast(`GPWS: ${alert.text}`, 'warn');
@@ -185,6 +186,17 @@ export class RealismPackModule implements IModule {
     this.ctx = context;
     this.lastSimMajor = context.simMajor ?? null;
     this.onSettingsChange(context.getSettings());
+    this.unsubWebgl = context.onEvent?.('sim:webgl-lost', () => {
+      try {
+        this.removeStage?.();
+      } catch {
+        // ignore stale WebGL stage removal errors
+      }
+      this.stage = null;
+      this.removeStage = undefined;
+      this.uniforms.strength = 0;
+      this.blackoutActive = false;
+    }) ?? null;
     if (typeof document !== 'undefined') {
       document.addEventListener('keydown', this.onKeyDown);
       if (typeof context.anchors?.registerHudTab === 'function') {
@@ -622,6 +634,8 @@ export class RealismPackModule implements IModule {
   }
 
   public destroy(): void {
+    this.unsubWebgl?.();
+    this.unsubWebgl = null;
     this.unmountTab?.();
     this.unmountTab = null;
     this.syncHudTab = null;

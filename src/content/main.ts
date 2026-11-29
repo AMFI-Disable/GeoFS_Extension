@@ -160,7 +160,7 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
         manager.register(mod);
       }
 
-      const subscribe = (manager as unknown as { on: <T = unknown>(e: string, h: (d: T) => void) => () => void }).on.bind(manager);
+      const subscribe = manager.on.bind(manager) as <T = unknown>(e: string, h: (d: T) => void) => () => void;
       subscribe<{ pct: number; burnKgHr: number }>('fuel:state', (d) => {
         if (d && Number.isFinite(d.pct)) liveState.fuelPct = d.pct;
         if (d && Number.isFinite(d.burnKgHr)) liveState.burnKgHr = d.burnKgHr;
@@ -238,7 +238,23 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
         }
       });
 
+      let lastAircraftId: string | null = null;
+      let lastCrashed = false;
+
       bus.subscribe((telemetry) => {
+        const nextAcId = telemetry.aircraft?.id ?? null;
+        if (lastAircraftId !== null && nextAcId !== null && nextAcId !== lastAircraftId) {
+          manager.emit('sim:aircraft-changed', { prevId: lastAircraftId, nextId: nextAcId });
+        }
+        if (nextAcId !== null) lastAircraftId = nextAcId;
+
+        if (!lastCrashed && telemetry.crashed) {
+          manager.emit('sim:crashed', { aircraftId: nextAcId });
+        } else if (lastCrashed && !telemetry.crashed) {
+          manager.emit('sim:respawned', { aircraftId: nextAcId });
+        }
+        lastCrashed = telemetry.crashed;
+
         syncHudTheme(settings, telemetry.isNight);
         manager.dispatchTelemetry(telemetry);
 
@@ -295,10 +311,24 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
           emitDiag('UI_BOOT', { simMajor });
         }
       });
+      const sceneCanvas = window.geofs?.api?.viewer?.scene?.canvas;
+      const onWebglLost = () => {
+        emitDiag('WEBGL_CONTEXT_LOST', { level: 'warn', simMajor });
+        manager.emit('sim:webgl-lost');
+      };
+      const onWebglRestored = () => {
+        emitDiag('WEBGL_CONTEXT_RESTORED', { simMajor });
+        manager.emit('sim:webgl-restored');
+      };
+      sceneCanvas?.addEventListener?.('webglcontextlost', onWebglLost);
+      sceneCanvas?.addEventListener?.('webglcontextrestored', onWebglRestored);
+
       bus.start();
       window.addEventListener(
         'pagehide',
         () => {
+          sceneCanvas?.removeEventListener?.('webglcontextlost', onWebglLost);
+          sceneCanvas?.removeEventListener?.('webglcontextrestored', onWebglRestored);
           bus.stop();
           keybinds.destroy();
           translator.destroy();

@@ -61,6 +61,7 @@ export class VisualsLightingModule implements IModule {
   private unmountTab: (() => void) | null = null;
   private syncHudTab: (() => void) | null = null;
   private unbindLightsKey: (() => void) | null = null;
+  private unsubWebgl: (() => void) | null = null;
 
   private applyLightPreset(preset: LightPreset): void {
     this.lightSwitches = presetToSwitches(preset);
@@ -72,6 +73,12 @@ export class VisualsLightingModule implements IModule {
   public init(context: ModuleContext): void {
     this.ctx = context;
     this.onSettingsChange(context.getSettings());
+    this.unsubWebgl = context.onEvent?.('sim:webgl-lost', () => {
+      this.lightShader.dispose();
+      this.taxiwayLights.dispose();
+      this.lidar.dispose();
+      this.windThermals.dispose();
+    }) ?? null;
     this.unbindLightsKey =
       context.keybinds?.register?.(
         'visuals-lights-toggle',
@@ -260,6 +267,8 @@ export class VisualsLightingModule implements IModule {
   }
 
   public destroy(): void {
+    this.unsubWebgl?.();
+    this.unsubWebgl = null;
     this.unbindLightsKey?.();
     this.unbindLightsKey = null;
     this.unmountTab?.();

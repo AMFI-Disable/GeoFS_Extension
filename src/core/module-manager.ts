@@ -166,7 +166,7 @@ export class ModuleManager {
     this.eventBus.clear();
   }
 
-  private emit(event: string, detail?: unknown): void {
+  public emit(event: string, detail?: unknown): void {
     const handlers = this.eventBus.get(event);
     if (!handlers) return;
     for (const handler of handlers) {
@@ -178,7 +178,7 @@ export class ModuleManager {
     }
   }
 
-  private on(event: string, handler: (detail: unknown) => void): () => void {
+  public on(event: string, handler: (detail: unknown) => void): () => void {
     let set = this.eventBus.get(event);
     if (!set) {
       set = new Set();
