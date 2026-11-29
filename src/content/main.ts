@@ -297,7 +297,7 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
                 activeModules: manager.getModules().filter((m) => manager.isActive(m.id)).map((m) => m.id)
               });
               if (settings.showStartupDiagnostics) {
-                anchors.showToast(`GeoFS Extension Active (GeoFS V${simMajor})`);
+                anchors.showToast(`GeoFS_EXT Active (GeoFS V${simMajor})`);
               }
             }
           });

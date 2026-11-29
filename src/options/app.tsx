@@ -273,7 +273,7 @@ export function App() {
     <div class="surface-shell">
       <div class="header">
         <div>
-          <div class="title">GeoFS Extension Settings</div>
+          <div class="title">GeoFS_EXT</div>
           <div class="muted-hint">
             All changes save automatically and sync live with any open GeoFS flight tab.
           </div>

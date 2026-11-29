@@ -164,7 +164,7 @@ export function App() {
     <div class="surface-shell" style={isFullTab ? 'max-width:1240px;margin:0 auto;padding:14px 18px;' : undefined}>
       <div class="header">
         <div style="min-width:0">
-          <div class="title">Cockpit Companion</div>
+          <div class="title">GeoFS_EXT</div>
           <div class="muted-hint" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
             {live?.aircraftProfile ? live.aircraftProfile.name : 'Open GeoFS to sync live flight data'}
           </div>

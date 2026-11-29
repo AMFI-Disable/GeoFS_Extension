@@ -101,7 +101,7 @@ export function App() {
     <div class="popup-shell">
       <div class="header">
         <div style="display:flex;align-items:center;gap:6px;min-width:0">
-          <span class="title">GeoFS Ext</span>
+          <span class="title">GeoFS_EXT</span>
           <span class={`badge ${live?.simMajor ? 'badge--ok' : ''}`}>
             {live?.simMajor ? `V${live.simMajor}` : 'STBY'} · {os.toUpperCase()}
           </span>

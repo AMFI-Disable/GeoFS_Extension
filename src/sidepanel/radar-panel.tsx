@@ -266,7 +266,7 @@ export function RadarPanel({
           `      <trkpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"><ele>${(p.altFt / 3.28084).toFixed(1)}</ele><time>${new Date(p.ts).toISOString()}</time></trkpt>`
       )
       .join('\n');
-    const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="GeoFS Flight Suite">\n  <trk><name>${ownName}</name><trkseg>\n${pts}\n  </trkseg></trk>\n</gpx>`;
+    const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="GeoFS Extension">\n  <trk><name>${ownName}</name><trkseg>\n${pts}\n  </trkseg></trk>\n</gpx>`;
     triggerDownload(`geofs-radar-track-${Date.now()}.gpx`, gpx, 'application/gpx+xml');
   };
 
