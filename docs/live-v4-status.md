@@ -3,7 +3,7 @@
 > [!CAUTION]
 > **Educational And Fair-Play Disclaimer**: Use this extension for education and single-player simulation. Respect GeoFS subscriptions, ad-reward entitlements, multiplayer rules, and access controls.
 
-Tracker updated November 28, 2026. Checked items have live evidence from the builds documented below.
+Tracker updated November 29, 2026. Checked items have live evidence from the builds documented below.
 
 ## Live Verification Checklist
 
@@ -16,7 +16,7 @@ Tracker updated November 28, 2026. Checked items have live evidence from the bui
 - [x] Confirm OP / Diag exposes boost controls and diagnostics.
 - [x] Confirm fresh default HUD placement with no saved position.
 - [x] Measure the 40 × 40 px off-edge collapsed circle and confirm it restores in place.
-- [ ] Verify the expanded A/THR speed pad, LANDING label, and OP ENG layout in an extension-only parked session.
+- [x] Verify the expanded A/THR speed pad, LANDING label, and OP ENG layout in an extension-only parked session.
 
 ### Leg 2 — Checklist And Fuel
 
@@ -99,3 +99,13 @@ The unpacked extension ran in a fresh Chromium profile on live GeoFS V4. After t
 - At a 1280 × 720 viewport the fresh HUD measured 250 × 501 px at (976, 70). After dragging it to (1030, 105), the off-edge circle measured 40 × 40 px. Expanding restored the same position and size.
 - In CHECKS, GUIDE opened Situational Procedures Guide. Expanding Cold & Dark Engine Start Guide displayed its reference steps while the aircraft reported ground contact at 0.02 KIAS.
 - Before the fuel fix, a pilot-selected 10% load showed 427 kg while the rigid body still reported 431.5 kg. The fixed build changed both definition and rigid-body mass from 467.5 kg at 100% to 427 kg at 10%. The corresponding FUEL_MASS_SYNC event reported 427 kg and rigidBodySynced true. Returning to 100% restored both to 467.5 kg. Ground contact remained true throughout.
+
+## November 29 Parked Controls
+
+A fresh Chromium profile loaded only the rebuilt extension from revision
+`74ea6a4`. With Overpowered Engines enabled in Options, the V4 aircraft
+reported ground contact, no crash and less than 3 kt. Opening A/THR exposed
+the target speed and LANDING label beside OP ENG. At 1280 × 800 and
+1920 × 1080, all four controls had visible, non-overlapping bounds. The speed
+field measured 50 × 25 px and OP ENG measured 72 × 28 px. The aircraft still
+met the parked conditions after the layout checks.
