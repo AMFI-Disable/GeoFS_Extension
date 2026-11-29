@@ -291,6 +291,16 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
         }
       });
       bus.start();
+      window.addEventListener(
+        'pagehide',
+        () => {
+          bus.stop();
+          keybinds.destroy();
+          translator.destroy();
+          void manager.destroyAll();
+        },
+        { once: true }
+      );
       window.postMessage({ type: 'GEOFS_EXT_REQUEST_SETTINGS' }, '*');
       setTimeout(() => {
         if (!mountReported) {

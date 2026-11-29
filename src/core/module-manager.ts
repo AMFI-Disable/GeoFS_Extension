@@ -5,6 +5,8 @@ export class ModuleManager {
   private registry = new Map<string, IModule>();
   private active = new Set<string>();
   private eventBus = new Map<string, Set<(detail: unknown) => void>>();
+  private consecutiveErrors = new Map<string, number>();
+  private readonly maxConsecutiveErrors = 5;
 
   private settingsUpdate = Promise.resolve();
 
@@ -80,6 +82,7 @@ export class ModuleManager {
     };
 
     try {
+      this.consecutiveErrors.delete(id);
       await mod.init(ctx);
       this.active.add(id);
     } catch (err) {
@@ -94,6 +97,7 @@ export class ModuleManager {
   public async disable(id: string): Promise<void> {
     const mod = this.registry.get(id);
     if (!mod || !this.active.has(id)) return;
+    this.consecutiveErrors.delete(id);
 
     try {
       await mod.destroy();
@@ -109,17 +113,38 @@ export class ModuleManager {
   }
 
   public dispatchTelemetry(telemetry: FlightTelemetry): void {
-    for (const id of this.active) {
+    for (const id of Array.from(this.active)) {
       const mod = this.registry.get(id);
       if (!mod?.update) continue;
       try {
         mod.update(telemetry);
+        this.consecutiveErrors.set(id, 0);
       } catch (err) {
-        this.baseContext.emitDiag?.('MODULE_UPDATE_ERROR', {
-          level: 'error',
-          moduleId: id,
-          error: String(err)
-        });
+        const count = (this.consecutiveErrors.get(id) ?? 0) + 1;
+        this.consecutiveErrors.set(id, count);
+        if (count === 1 || count >= this.maxConsecutiveErrors) {
+          this.baseContext.emitDiag?.('MODULE_UPDATE_ERROR', {
+            level: 'error',
+            moduleId: id,
+            error: String(err)
+          });
+        }
+        if (count >= this.maxConsecutiveErrors) {
+          this.active.delete(id);
+          this.consecutiveErrors.delete(id);
+          try {
+            void mod.destroy();
+          } catch {
+            // Ignore cleanup errors when tripping a faulted module
+          }
+          this.baseContext.emitDiag?.('MODULE_TRIPPED', {
+            level: 'error',
+            moduleId: id,
+            errors: count,
+            error: String(err)
+          });
+          this.baseContext.anchors?.showToast?.(`${mod.name} paused after repeated errors`, 'warn');
+        }
       }
     }
   }
