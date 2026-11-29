@@ -173,9 +173,10 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
         if (phase) liveState.checklistPhase = phase;
         if (Number.isFinite(pending)) liveState.checklistPending = pending;
       });
-      subscribe<unknown>('autopilot-pp:state', (snapshot) => {
-        liveState.apPp = snapshot ?? null;
-      });
+      let lastBridgeSyncMs = 0;
+      let lastRadarSyncMs = 0;
+      let lastApPpPostMs = 0;
+      let cachedRadar: unknown = null;
 
       window.__geofsExt = {
         manager,
@@ -186,9 +187,51 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
         getSettings: () => settings
       };
 
-      let lastBridgeSyncMs = 0;
-      let lastRadarSyncMs = 0;
-      let cachedRadar: unknown = null;
+      const postLiveTelemetry = (telemetry: {
+        simMajor: number;
+        aircraft: unknown;
+        kias: number;
+        altitude: number;
+        vs: number;
+        aglFeet: number;
+        mach: number;
+      }) => {
+        window.postMessage(
+          {
+            type: 'GEOFS_EXT_LIVE_TELEMETRY',
+            telemetry: {
+              simMajor: telemetry.simMajor,
+              aircraftProfile: telemetry.aircraft,
+              kias: Math.round(telemetry.kias),
+              altitude: Math.round(telemetry.altitude),
+              vs: Math.round(telemetry.vs),
+              agl: Math.round(telemetry.aglFeet),
+              mach: Number(telemetry.mach.toFixed(2)),
+              fuelPct: Number(liveState.fuelPct.toFixed(1)),
+              burnKgHr: Math.round(liveState.burnKgHr),
+              activeFailures: Array.from(liveState.activeFailures),
+              opSyncActive: liveState.opSyncActive,
+              sasActive: liveState.sasActive || Boolean(settings.opStability),
+              checklistPhase: liveState.checklistPhase,
+              checklistPending: liveState.checklistPending,
+              apPp: liveState.apPp,
+              radar: cachedRadar
+            }
+          },
+          '*'
+        );
+      };
+
+      subscribe<unknown>('autopilot-pp:state', (snapshot) => {
+        liveState.apPp = snapshot ?? null;
+        const now = Date.now();
+        const latest = bus.getLatest();
+        if (latest && now - lastApPpPostMs >= 50) {
+          lastApPpPostMs = now;
+          lastBridgeSyncMs = latest.timestamp;
+          postLiveTelemetry(latest);
+        }
+      });
 
       bus.subscribe((telemetry) => {
         syncHudTheme(settings, telemetry.isNight);
@@ -201,30 +244,7 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
 
         if (telemetry.timestamp - lastBridgeSyncMs >= 250) {
           lastBridgeSyncMs = telemetry.timestamp;
-          window.postMessage(
-            {
-              type: 'GEOFS_EXT_LIVE_TELEMETRY',
-              telemetry: {
-                simMajor: telemetry.simMajor,
-                aircraftProfile: telemetry.aircraft,
-                kias: Math.round(telemetry.kias),
-                altitude: Math.round(telemetry.altitude),
-                vs: Math.round(telemetry.vs),
-                agl: Math.round(telemetry.aglFeet),
-                mach: Number(telemetry.mach.toFixed(2)),
-                fuelPct: Number(liveState.fuelPct.toFixed(1)),
-                burnKgHr: Math.round(liveState.burnKgHr),
-                activeFailures: Array.from(liveState.activeFailures),
-                opSyncActive: liveState.opSyncActive,
-                sasActive: liveState.sasActive || Boolean(settings.opStability),
-                checklistPhase: liveState.checklistPhase,
-                checklistPending: liveState.checklistPending,
-                apPp: liveState.apPp,
-                radar: cachedRadar
-              }
-            },
-            '*'
-          );
+          postLiveTelemetry(telemetry);
         }
       });
 

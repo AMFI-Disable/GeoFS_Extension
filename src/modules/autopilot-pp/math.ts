@@ -107,6 +107,9 @@ export class PidController {
   private integral = 0;
   private prevError = 0;
   private hasPrev = false;
+  private prevMeasurement = 0;
+  private hasPrevMeasurement = false;
+  private filteredDeriv = 0;
 
   constructor(
     private readonly kp: number,
@@ -121,17 +124,109 @@ export class PidController {
     this.integral = 0;
     this.prevError = 0;
     this.hasPrev = false;
+    this.prevMeasurement = 0;
+    this.hasPrevMeasurement = false;
+    this.filteredDeriv = 0;
+  }
+
+  /**
+   * Seeds the integrator for bumpless transfer when engaging or switching modes.
+   */
+  public seedIntegral(outputValue: number): void {
+    if (!Number.isFinite(outputValue) || Math.abs(this.ki) < 1e-6) return;
+    const clampedOut = clamp(outputValue, this.minOut, this.maxOut);
+    this.integral = clamp(clampedOut / this.ki, -this.maxIntegral, this.maxIntegral);
   }
 
   public step(error: number, dt: number): number {
     const safeDt = clamp(dt, 0.005, 0.5);
-    this.integral = clamp(this.integral + error * safeDt, -this.maxIntegral, this.maxIntegral);
+    const minInt = this.minOut >= 0 && Math.abs(this.ki) > 1e-6 ? Math.max(-this.maxIntegral, this.minOut / this.ki) : -this.maxIntegral;
+    const candidateIntegral = clamp(this.integral + error * safeDt, minInt, this.maxIntegral);
     const derivative = this.hasPrev ? (error - this.prevError) / safeDt : 0;
     this.prevError = error;
     this.hasPrev = true;
+    const candidateRaw = this.kp * error + this.ki * candidateIntegral + this.kd * derivative;
+    const windingUpPos = candidateRaw > this.maxOut && error > 0 && candidateIntegral > this.integral;
+    const windingUpNeg = candidateRaw < this.minOut && error < 0 && candidateIntegral < this.integral && this.integral <= 0;
+    if (!windingUpPos && !windingUpNeg) {
+      this.integral = candidateIntegral;
+    }
     const raw = this.kp * error + this.ki * this.integral + this.kd * derivative;
     return clamp(raw, this.minOut, this.maxOut);
   }
+
+  /**
+   * PID step with derivative-on-measurement and low-pass filtering to eliminate setpoint-step kicks.
+   */
+  public stepMeasurement(setpoint: number, measurement: number, dt: number): number {
+    const safeDt = clamp(dt, 0.005, 0.5);
+    const error = setpoint - measurement;
+    const rawDeriv = this.hasPrevMeasurement ? (measurement - this.prevMeasurement) / safeDt : 0;
+    this.prevMeasurement = measurement;
+    this.hasPrevMeasurement = true;
+    this.filteredDeriv = this.filteredDeriv * 0.65 + rawDeriv * 0.35;
+
+    const minInt = this.minOut >= 0 && Math.abs(this.ki) > 1e-6 ? Math.max(-this.maxIntegral, this.minOut / this.ki) : -this.maxIntegral;
+    const candidateIntegral = clamp(this.integral + error * safeDt, minInt, this.maxIntegral);
+    const candidateRaw = this.kp * error + this.ki * candidateIntegral - this.kd * this.filteredDeriv;
+    const windingUpPos = candidateRaw > this.maxOut && error > 0 && candidateIntegral > this.integral;
+    const windingUpNeg = candidateRaw < this.minOut && error < 0 && candidateIntegral < this.integral && this.integral <= 0;
+    if (!windingUpPos && !windingUpNeg) {
+      this.integral = candidateIntegral;
+    }
+    const raw = this.kp * error + this.ki * this.integral - this.kd * this.filteredDeriv;
+    return clamp(raw, this.minOut, this.maxOut);
+  }
+}
+
+/**
+ * Signed cross-track error in NM relative to great-circle leg (from -> to).
+ * Positive means right of track; negative means left of track.
+ */
+export function crossTrackErrorNm(
+  lat: number,
+  lon: number,
+  fromLat: number,
+  fromLon: number,
+  toLat: number,
+  toLon: number
+): number {
+  const legDistNm = greatCircleDistanceNm(fromLat, fromLon, toLat, toLon);
+  if (legDistNm < 0.02) return 0;
+  const d13 = greatCircleDistanceNm(fromLat, fromLon, lat, lon) / EARTH_RADIUS_NM;
+  const theta13 = greatCircleBearingDeg(fromLat, fromLon, lat, lon) * DEG_TO_RAD;
+  const theta12 = greatCircleBearingDeg(fromLat, fromLon, toLat, toLon) * DEG_TO_RAD;
+  return Math.asin(clamp(Math.sin(d13) * Math.sin(theta13 - theta12), -1, 1)) * EARTH_RADIUS_NM;
+}
+
+/**
+ * Returns true once the aircraft has passed the perpendicular abeam line of the destination waypoint.
+ */
+export function isWaypointPassed(
+  lat: number,
+  lon: number,
+  fromLat: number,
+  fromLon: number,
+  toLat: number,
+  toLon: number
+): boolean {
+  const legDistNm = greatCircleDistanceNm(fromLat, fromLon, toLat, toLon);
+  if (legDistNm < 0.05) return false;
+  const legTrackDeg = greatCircleBearingDeg(fromLat, fromLon, toLat, toLon);
+  const brgFromTo = greatCircleBearingDeg(toLat, toLon, lat, lon);
+  return Math.abs(headingDeltaDeg(brgFromTo, legTrackDeg)) < 85;
+}
+
+/**
+ * Computes turn anticipation lead distance in NM for a fly-by waypoint transition.
+ */
+export function computeTurnLeadNm(tasKts: number, bankDeg: number, turnAngleDeg: number): number {
+  const vNmPerSec = Math.max(45, Number.isFinite(tasKts) ? tasKts : 150) / 3600;
+  const gNmPerSec2 = 9.80665 / 1852;
+  const tanBank = Math.tan(clamp(bankDeg, 5, 35) * DEG_TO_RAD);
+  const radiusNm = (vNmPerSec * vNmPerSec) / (gNmPerSec2 * tanBank);
+  const halfTurnRad = (clamp(Math.abs(turnAngleDeg), 0, 140) * 0.5) * DEG_TO_RAD;
+  return clamp(radiusNm * Math.tan(halfTurnRad), 0.4, 8.0);
 }
 
 /**

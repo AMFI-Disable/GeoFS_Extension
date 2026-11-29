@@ -1,13 +1,23 @@
 import type { FlightTelemetry, IModule, ModuleContext } from '../../types/module';
 import type { ExtensionSettings } from '../../types/settings';
 import {
+  computeAeroGainScale,
+  evaluateEnvelopeProtection,
+  getAircraftControlLimits,
+  type AircraftControlLimits
+} from './controller';
+import {
   PidController,
   clamp,
   classifyHoldEntry,
+  computeTurnLeadNm,
+  computeWcaDeg,
+  crossTrackErrorNm,
   crossoverAltitudeFt,
   greatCircleBearingDeg,
   greatCircleDistanceNm,
   headingDeltaDeg,
+  isWaypointPassed,
   kiasToKtas,
   machToKias,
   normalizeHeading,
@@ -18,6 +28,7 @@ import type {
   ApPpFmaState,
   ApPpHoldConfig,
   ApPpLateralMode,
+  ApPpRouteWaypoint,
   ApPpSnapshot,
   ApPpSpeedMode,
   ApPpVerticalMode
@@ -28,7 +39,7 @@ export class AutopilotPlusModule implements IModule {
   public readonly id = 'autopilot-pp';
   public readonly name = 'AP++ (Beta)';
   public readonly description =
-    'Unified Autopilot++ flight management: VNAV/FLCH, Mach crossover, racetrack HOLD, LAT/LON, Autoland & Envelope Protection.';
+    'Unified Autopilot++ flight management: VNAV/FLCH, Mach crossover, NAV LNAV, racetrack HOLD, LAT/LON, Autoland & Envelope Protection.';
   public readonly supportedMajors = [3, 4] as const;
   public readonly defaultEnabled = false;
 
@@ -54,8 +65,13 @@ export class AutopilotPlusModule implements IModule {
   private targetLat = 0;
   private targetLon = 0;
   private waypointName = 'CUSTOM';
-  private routeWaypoints: Array<{ ident: string; lat: number; lon: number; altitudeFt?: number }> = [];
+  private routeWaypoints: ApPpRouteWaypoint[] = [];
   private routeIndex = 0;
+  private routeSource: 'simbrief' | 'geofs' | 'custom' | null = null;
+  private prevWaypoint: { ident: string; lat: number; lon: number } | null = null;
+  private activeLegTrackDeg: number | null = null;
+  private activeXteNm: number | null = null;
+
   private landingArmed = false;
   private landingRetarded = false;
   private envelopeProtection = true;
@@ -84,15 +100,22 @@ export class AutopilotPlusModule implements IModule {
   private engageBaselineRoll = 0;
   private engageBaselinePitch = 0;
   private hasCustomHeading = false;
+  private hasCustomAltitude = false;
+  private hasCustomSpeed = false;
   private lastAircraftId: string | null = null;
   private restoreThrottleAxis?: () => void;
   private disengageTimer?: ReturnType<typeof setTimeout>;
   private activeFailures = new Set<string>();
 
-  private readonly rollPid = new PidController(0.032, 0.001, 0.015, -0.8, 0.8, 10);
-  private readonly pitchPid = new PidController(0.038, 0.004, 0.018, -0.8, 0.8, 12);
-  private readonly speedPitchPid = new PidController(0.18, 0.012, 0.04, -12, 16, 20);
-  private readonly throttlePid = new PidController(0.015, 0.003, 0.004, 0, 1, 30);
+  private commandedThrottle: number | null = null;
+  private commandedRoll: number | null = null;
+  private commandedPitch: number | null = null;
+
+  private readonly rollPid = new PidController(0.028, 0.004, 0.012, -0.75, 0.75, 25);
+  private readonly pitchPid = new PidController(0.036, 0.008, 0.014, -0.65, 0.65, 25);
+  private readonly vsToPitchPid = new PidController(0.0045, 0.0025, 0.0008, -12, 16, 6000);
+  private readonly speedPitchPid = new PidController(0.18, 0.015, 0.04, -12, 16, 20);
+  private readonly throttlePid = new PidController(0.035, 0.015, 0.04, 0, 1, 67);
 
   public init(context: ModuleContext): void {
     this.ctx = context;
@@ -164,6 +187,8 @@ export class AutopilotPlusModule implements IModule {
     const acId = telemetry.aircraft?.id ?? null;
     if (this.lastAircraftId !== null && acId !== null && acId !== this.lastAircraftId) {
       this.hasCustomHeading = false;
+      this.hasCustomAltitude = false;
+      this.hasCustomSpeed = false;
       if (this.engaged) {
         this.disengage('AIRCRAFT CHANGE');
       }
@@ -178,7 +203,13 @@ export class AutopilotPlusModule implements IModule {
 
     const dt = clamp(telemetry.dt || 0.05, 0.01, 0.25);
 
-    // Check pilot stick override when engaged
+    if (this.engaged && telemetry.autopilotOn) {
+      this.disengage('NATIVE AP');
+      this.ctx?.anchors.showToast('AP++ Disengaged: Native Autopilot Active');
+      this.emitSnapshot(true);
+      return;
+    }
+
     if (this.engaged && this.checkStickOverride(dt)) {
       this.disengage('STICK DISC');
       this.fma.protection = 'STICK DISC';
@@ -188,7 +219,6 @@ export class AutopilotPlusModule implements IModule {
     }
 
     if (!this.engaged) {
-      // Passive envelope protection if armed? Keep FMA clear unless active
       if (this.fma.protection && this.fma.protection !== 'STICK DISC') {
         this.fma.protection = null;
       }
@@ -203,25 +233,20 @@ export class AutopilotPlusModule implements IModule {
       return;
     }
 
-    // 1. Envelope Protection Check
-    const protection = this.envelopeProtection ? this.evaluateEnvelope(telemetry) : null;
+    const limits = getAircraftControlLimits(telemetry.aircraft);
+    const protection = this.envelopeProtection
+      ? evaluateEnvelopeProtection(telemetry, limits, this.hoverMode)
+      : null;
     this.fma.protection = protection;
 
-    this.syncNativeAutopilot();
-
-    // 2. Speed / Autothrottle Channel
-    this.stepThrottleChannel(telemetry, dt, protection);
-
-    // 3. Lateral Channel (HDG, LATLON, WPT, HOLD, LOC)
-    this.stepLateralChannel(telemetry, dt);
-
-    // 4. Vertical Channel (ALT, VS, FLCH/VNAV, GS, FLARE)
-    this.stepVerticalChannel(telemetry, dt, protection);
+    this.stepThrottleChannel(telemetry, dt, limits, protection);
+    this.stepLateralChannel(telemetry, dt, limits);
+    this.stepVerticalChannel(telemetry, dt, limits, protection);
 
     this.updateFmaLabels();
     this.renderPad();
 
-    if (telemetry.timestamp - this.lastEmitMs >= 250) {
+    if (telemetry.timestamp - this.lastEmitMs >= 200) {
       this.emitSnapshot(false);
     }
   }
@@ -249,173 +274,268 @@ export class AutopilotPlusModule implements IModule {
   }
 
   public handleCommand(cmd: ApPpCommand): void {
-    switch (cmd.type) {
-      case 'engage':
-        this.engage();
-        break;
-      case 'disengage':
-        this.disengage();
-        break;
-      case 'toggle':
-        this.toggleMaster();
-        break;
-      case 'setSpeed':
-        if (Number.isFinite(cmd.value) && cmd.value > 0) {
-          if (this.speedMode === 'mach') {
-            this.targetMach = clamp(cmd.value, 0.2, 3.0);
-          } else {
-            this.targetKias = clamp(Math.round(cmd.value), 40, 999);
-          }
-        }
-        break;
-      case 'setSpeedMode':
-        this.speedMode = cmd.mode;
-        break;
-      case 'setHeading':
-        this.targetHdgDeg = normalizeHeading(cmd.deg);
-        this.hasCustomHeading = true;
-        if (window.geofs?.autopilot) {
-          window.geofs.autopilot.setCourse?.(this.targetHdgDeg);
-          if (window.geofs.autopilot.values) {
-            window.geofs.autopilot.values.course = this.targetHdgDeg;
-          }
-        }
-        break;
-      case 'setLateralMode':
-        this.lateralMode = cmd.mode;
-        if (cmd.mode === 'hold' && this.lastTelemetry) {
-          this.initHoldAtCurrent(this.lastTelemetry);
-        }
-        this.rollPid.reset();
-        break;
-      case 'setAltitude':
-        if (Number.isFinite(cmd.feet)) {
-          this.targetAltFt = clamp(Math.round(cmd.feet), 0, 80000);
-          if (window.geofs?.autopilot) {
-            window.geofs.autopilot.setAltitude?.(this.targetAltFt);
-            if (window.geofs.autopilot.values) {
-              window.geofs.autopilot.values.altitude = this.targetAltFt;
+    try {
+      switch (cmd.type) {
+        case 'engage':
+          this.engage();
+          break;
+        case 'disengage':
+          this.disengage();
+          break;
+        case 'toggle':
+          this.toggleMaster();
+          break;
+        case 'setSpeed':
+          if (Number.isFinite(cmd.value) && cmd.value > 0) {
+            this.hasCustomSpeed = true;
+            if (this.speedMode === 'mach') {
+              this.targetMach = clamp(cmd.value, 0.2, 3.0);
+            } else {
+              this.targetKias = clamp(Math.round(cmd.value), 30, 999);
             }
           }
-        }
-        break;
-      case 'setVs':
-        if (cmd.fpm === null) {
-          this.autoVs = true;
-        } else if (Number.isFinite(cmd.fpm)) {
-          this.autoVs = false;
-          this.targetVsFpm = clamp(Math.round(cmd.fpm), -6000, 6000);
-        }
-        break;
-      case 'setVerticalMode':
-        this.verticalMode = cmd.mode;
-        this.pitchPid.reset();
-        this.speedPitchPid.reset();
-        break;
-      case 'setLatLon':
-        if (Number.isFinite(cmd.lat) && Number.isFinite(cmd.lon)) {
-          this.targetLat = clamp(cmd.lat, -90, 90);
-          this.targetLon = clamp(cmd.lon, -180, 180);
-          this.waypointName = cmd.name?.trim() || 'LAT/LON';
-          this.lateralMode = 'latlon';
-        }
-        break;
-      case 'setRoute': {
-        const valid = (cmd.waypoints || []).filter(
-          (w) => Number.isFinite(w.lat) && Number.isFinite(w.lon)
-        );
-        if (valid.length > 0) {
-          this.routeWaypoints = valid.map((w) => ({
-            ident: w.ident || 'WPT',
-            lat: clamp(w.lat, -90, 90),
-            lon: clamp(w.lon, -180, 180),
-            altitudeFt: w.altitudeFt
-          }));
-          this.routeIndex = 0;
-          const first = this.routeWaypoints[0];
-          this.targetLat = first.lat;
-          this.targetLon = first.lon;
-          this.waypointName = first.ident;
-          this.lateralMode = 'wpt';
-          if (first.altitudeFt && first.altitudeFt > 0) {
-            this.targetAltFt = clamp(Math.round(first.altitudeFt), 0, 80000);
+          break;
+        case 'setSpeedMode': {
+          const prevMode = this.speedMode;
+          this.speedMode = cmd.mode;
+          if (prevMode === 'off' && cmd.mode !== 'off' && this.lastTelemetry) {
+            this.seedThrottleFromTelemetry(this.lastTelemetry);
           }
-          this.ctx?.anchors.showToast(`LNAV Route Loaded (${this.routeWaypoints.length} WPTs) → ${first.ident}`);
+          break;
         }
-        break;
-      }
-      case 'advanceWaypoint':
-        if (this.routeIndex + 1 < this.routeWaypoints.length) {
-          this.routeIndex++;
-          const next = this.routeWaypoints[this.routeIndex];
-          this.targetLat = next.lat;
-          this.targetLon = next.lon;
-          this.waypointName = next.ident;
-          this.ctx?.anchors.showToast(`LNAV → ${next.ident} (${this.routeIndex + 1}/${this.routeWaypoints.length})`);
-        }
-        break;
-      case 'clearRoute':
-        this.routeWaypoints = [];
-        this.routeIndex = 0;
-        if (this.lateralMode === 'wpt') this.lateralMode = 'hdg';
-        break;
-      case 'holdHere': {
-        if (this.lastTelemetry) {
-          this.initHoldAtCurrent(this.lastTelemetry, cmd.legMinutes, cmd.turnDir);
-        } else {
-          if (cmd.legMinutes) this.holdConfig.legMinutes = clamp(cmd.legMinutes, 0.5, 5);
-          if (cmd.turnDir) this.holdConfig.turnDir = cmd.turnDir;
-        }
-        this.lateralMode = 'hold';
-        if (!this.engaged) this.engage();
-        break;
-      }
-      case 'setHoldConfig':
-        if (cmd.legMinutes && Number.isFinite(cmd.legMinutes)) {
-          this.holdConfig.legMinutes = clamp(cmd.legMinutes, 0.5, 5);
-        }
-        if (cmd.turnDir) this.holdConfig.turnDir = cmd.turnDir;
-        break;
-      case 'holdPresent':
-        if (this.lastTelemetry) {
-          if (cmd.axis === 'alt' || cmd.axis === 'all') {
-            this.targetAltFt = Math.round(this.lastTelemetry.altitude / 50) * 50;
-            this.verticalMode = 'alt';
-          }
-          if (cmd.axis === 'hdg' || cmd.axis === 'all') {
-            this.targetHdgDeg = Math.round(normalizeHeading(this.lastTelemetry.heading));
+        case 'setHeading':
+          if (Number.isFinite(cmd.deg)) {
+            this.targetHdgDeg = normalizeHeading(cmd.deg);
             this.hasCustomHeading = true;
+          }
+          break;
+        case 'setLateralMode':
+          if (cmd.mode === 'nav' || cmd.mode === 'wpt') {
+            if (this.routeWaypoints.length === 0) {
+              this.importNativeFlightPlan(false);
+            }
+            if (this.routeWaypoints.length === 0) {
+              this.ctx?.anchors.showToast('NAV Unavailable: Load SimBrief or GeoFS Flight Plan');
+              this.lateralMode = 'hdg';
+            } else {
+              this.lateralMode = cmd.mode;
+              if (!this.prevWaypoint && this.lastTelemetry) {
+                this.prevWaypoint = {
+                  ident: 'ORIGIN',
+                  lat: this.lastTelemetry.lat,
+                  lon: this.lastTelemetry.lon
+                };
+              }
+            }
+          } else if (cmd.mode === 'hold') {
+            if (this.lastTelemetry) {
+              this.initHoldAtCurrent(this.lastTelemetry);
+            }
+            this.lateralMode = 'hold';
+          } else {
+            this.lateralMode = cmd.mode;
+          }
+          this.rollPid.reset();
+          break;
+        case 'setAltitude':
+          if (Number.isFinite(cmd.feet)) {
+            this.targetAltFt = clamp(Math.round(cmd.feet), 0, 80000);
+            this.hasCustomAltitude = true;
+          }
+          break;
+        case 'setVs':
+          if (cmd.fpm === null) {
+            this.autoVs = true;
+          } else if (Number.isFinite(cmd.fpm)) {
+            this.autoVs = false;
+            this.targetVsFpm = clamp(Math.round(cmd.fpm), -6000, 6000);
+          }
+          break;
+        case 'setVerticalMode':
+          this.verticalMode = cmd.mode;
+          this.pitchPid.reset();
+          this.speedPitchPid.reset();
+          this.vsToPitchPid.reset();
+          if (this.lastTelemetry) {
+            this.vsToPitchPid.seedIntegral(this.lastTelemetry.pitch);
+          }
+          break;
+        case 'setLatLon':
+          if (Number.isFinite(cmd.lat) && Number.isFinite(cmd.lon)) {
+            this.targetLat = clamp(cmd.lat, -90, 90);
+            this.targetLon = clamp(cmd.lon, -180, 180);
+            this.waypointName = cmd.name?.trim() || 'LAT/LON';
+            this.lateralMode = 'latlon';
+            this.rollPid.reset();
+          }
+          break;
+        case 'setRoute': {
+          const valid = (cmd.waypoints || []).filter(
+            (w) => Number.isFinite(w.lat) && Number.isFinite(w.lon)
+          );
+          if (valid.length > 0) {
+            this.loadRouteWaypoints(valid, cmd.source ?? 'custom');
+          }
+          break;
+        }
+        case 'syncNativeFlightPlan':
+          this.importNativeFlightPlan(true);
+          break;
+        case 'advanceWaypoint':
+          if (this.routeIndex + 1 < this.routeWaypoints.length) {
+            this.selectWaypointIndex(this.routeIndex + 1);
+          }
+          break;
+        case 'previousWaypoint':
+          if (this.routeIndex > 0) {
+            this.selectWaypointIndex(this.routeIndex - 1);
+          }
+          break;
+        case 'selectWaypoint':
+          if (Number.isFinite(cmd.index) && cmd.index >= 0 && cmd.index < this.routeWaypoints.length) {
+            this.selectWaypointIndex(Math.floor(cmd.index));
+          }
+          break;
+        case 'clearRoute':
+          this.routeWaypoints = [];
+          this.routeIndex = 0;
+          this.routeSource = null;
+          this.prevWaypoint = null;
+          this.activeLegTrackDeg = null;
+          this.activeXteNm = null;
+          if (this.lateralMode === 'wpt' || this.lateralMode === 'nav') {
             this.lateralMode = 'hdg';
           }
-          if (cmd.axis === 'spd' || cmd.axis === 'all') {
-            this.targetKias = Math.max(60, Math.round(this.lastTelemetry.kias));
-            this.speedMode = 'kts';
+          break;
+        case 'holdHere': {
+          if (this.lastTelemetry) {
+            this.initHoldAtCurrent(this.lastTelemetry, cmd.legMinutes, cmd.turnDir);
+          } else {
+            if (cmd.legMinutes) this.holdConfig.legMinutes = clamp(cmd.legMinutes, 0.5, 5);
+            if (cmd.turnDir) this.holdConfig.turnDir = cmd.turnDir;
           }
+          this.lateralMode = 'hold';
+          if (!this.engaged) this.engage();
+          break;
         }
-        if (!this.engaged) this.engage();
-        break;
-      case 'setLandingArm':
-        this.landingArmed = cmd.armed;
-        if (!cmd.armed) this.landingRetarded = false;
-        break;
-      case 'setEnvelopeProtection':
-        this.envelopeProtection = cmd.enabled;
-        if (!cmd.enabled) this.fma.protection = null;
-        break;
-      case 'setHoverMode':
-        this.hoverMode = cmd.enabled;
-        if (cmd.enabled && !this.engaged) {
-          this.engage();
-        }
-        break;
+        case 'setHoldConfig':
+          if (cmd.legMinutes && Number.isFinite(cmd.legMinutes)) {
+            this.holdConfig.legMinutes = clamp(cmd.legMinutes, 0.5, 5);
+          }
+          if (cmd.turnDir) this.holdConfig.turnDir = cmd.turnDir;
+          break;
+        case 'holdPresent':
+          if (this.lastTelemetry) {
+            if (cmd.axis === 'alt' || cmd.axis === 'all') {
+              this.targetAltFt = Math.max(0, Math.round(this.lastTelemetry.altitude / 50) * 50);
+              this.hasCustomAltitude = true;
+              this.verticalMode = 'alt';
+            }
+            if (cmd.axis === 'hdg' || cmd.axis === 'all') {
+              this.targetHdgDeg = Math.round(normalizeHeading(this.lastTelemetry.heading));
+              this.hasCustomHeading = true;
+              this.lateralMode = 'hdg';
+            }
+            if (cmd.axis === 'spd' || cmd.axis === 'all') {
+              this.targetKias = Math.max(40, Math.round(this.lastTelemetry.kias));
+              this.hasCustomSpeed = true;
+              this.speedMode = 'kts';
+            }
+          }
+          if (!this.engaged) this.engage();
+          break;
+        case 'setLandingArm':
+          this.landingArmed = cmd.armed;
+          if (!cmd.armed) this.landingRetarded = false;
+          break;
+        case 'setEnvelopeProtection':
+          this.envelopeProtection = cmd.enabled;
+          if (!cmd.enabled) this.fma.protection = null;
+          break;
+        case 'setHoverMode':
+          this.hoverMode = cmd.enabled;
+          if (cmd.enabled && !this.engaged) {
+            this.engage();
+          }
+          break;
+      }
+    } finally {
+      this.updateFmaLabels();
+      this.renderPad();
+      this.emitSnapshot(true);
     }
+  }
 
-    if (this.engaged) {
-      this.syncNativeAutopilot();
+  private loadRouteWaypoints(
+    waypoints: ApPpRouteWaypoint[],
+    source: 'simbrief' | 'geofs' | 'custom'
+  ): void {
+    this.routeWaypoints = waypoints.map((w) => ({
+      ident: w.ident || 'WPT',
+      lat: clamp(w.lat, -90, 90),
+      lon: clamp(w.lon, -180, 180),
+      altitudeFt: w.altitudeFt,
+      speedKts: w.speedKts
+    }));
+    this.routeIndex = 0;
+    this.routeSource = source;
+    const first = this.routeWaypoints[0];
+    this.prevWaypoint = this.lastTelemetry
+      ? { ident: 'ORIGIN', lat: this.lastTelemetry.lat, lon: this.lastTelemetry.lon }
+      : { ident: first.ident, lat: first.lat, lon: first.lon };
+    this.targetLat = first.lat;
+    this.targetLon = first.lon;
+    this.waypointName = first.ident;
+    this.lateralMode = 'nav';
+    if (first.altitudeFt && first.altitudeFt > 0) {
+      this.targetAltFt = clamp(Math.round(first.altitudeFt), 0, 80000);
+      this.hasCustomAltitude = true;
     }
-    this.updateFmaLabels();
-    this.renderPad();
-    this.emitSnapshot(true);
+    if (first.speedKts && first.speedKts > 0) {
+      this.targetKias = clamp(Math.round(first.speedKts), 40, 999);
+      this.hasCustomSpeed = true;
+    }
+    this.ctx?.anchors.showToast(
+      `NAV Route Loaded (${this.routeWaypoints.length} WPTs) → ${first.ident}`
+    );
+  }
+
+  private selectWaypointIndex(index: number): void {
+    const prevIdx = index - 1;
+    if (prevIdx >= 0 && prevIdx < this.routeWaypoints.length) {
+      const prev = this.routeWaypoints[prevIdx];
+      this.prevWaypoint = { ident: prev.ident, lat: prev.lat, lon: prev.lon };
+    } else if (this.lastTelemetry) {
+      this.prevWaypoint = { ident: 'ORIGIN', lat: this.lastTelemetry.lat, lon: this.lastTelemetry.lon };
+    }
+    this.routeIndex = index;
+    const next = this.routeWaypoints[index];
+    this.targetLat = next.lat;
+    this.targetLon = next.lon;
+    this.waypointName = next.ident;
+    if (next.altitudeFt && next.altitudeFt > 0 && this.verticalMode === 'vnav') {
+      this.targetAltFt = clamp(Math.round(next.altitudeFt), 0, 80000);
+      this.hasCustomAltitude = true;
+    }
+    if (next.speedKts && next.speedKts > 0 && this.verticalMode === 'vnav') {
+      this.targetKias = clamp(Math.round(next.speedKts), 40, 999);
+      this.hasCustomSpeed = true;
+    }
+    this.ctx?.anchors.showToast(
+      `NAV → ${next.ident} (${this.routeIndex + 1}/${this.routeWaypoints.length})`
+    );
+  }
+
+  private importNativeFlightPlan(notifyIfEmpty: boolean): boolean {
+    const plan = this.ctx?.sim.getNativeFlightPlan() ?? [];
+    if (plan.length === 0) {
+      if (notifyIfEmpty) {
+        this.ctx?.anchors.showToast('No GeoFS Flight Plan Found');
+      }
+      return false;
+    }
+    this.loadRouteWaypoints(plan, 'geofs');
+    return true;
   }
 
   private toggleMaster(): void {
@@ -438,6 +558,15 @@ export class AutopilotPlusModule implements IModule {
     };
   }
 
+  private seedThrottleFromTelemetry(t: FlightTelemetry): void {
+    this.throttlePid.reset();
+    const avgThrottle =
+      t.throttles.length > 0
+        ? t.throttles.reduce((acc, v) => acc + (Number.isFinite(v) ? v : 0), 0) / t.throttles.length
+        : 0.5;
+    this.throttlePid.seedIntegral(clamp(avgThrottle, 0, 1));
+  }
+
   private engage(): void {
     if (this.activeFailures.has('electrical')) {
       this.ctx?.anchors.showToast('AP++ Unavailable: Electrical Failure');
@@ -445,6 +574,16 @@ export class AutopilotPlusModule implements IModule {
     }
     clearTimeout(this.disengageTimer);
     this.padEl?.classList.remove('red-pad');
+
+    // AP++ owns all flight control axes directly; ensure native GeoFS autopilot is off.
+    try {
+      if (window.geofs?.autopilot?.on) {
+        window.geofs.autopilot.turnOff?.();
+      }
+    } catch {
+      // Ignore sim autopilot state errors
+    }
+
     this.engaged = true;
     this.stickOverrideSec = 0;
     const rawRoll = Number(window.controls?.rawRoll ?? 0);
@@ -455,22 +594,23 @@ export class AutopilotPlusModule implements IModule {
     this.rollPid.reset();
     this.pitchPid.reset();
     this.speedPitchPid.reset();
+    this.vsToPitchPid.reset();
     this.throttlePid.reset();
     this.suppressThrottleAxis();
 
     if (this.lastTelemetry) {
-      if (this.targetAltFt <= 0) {
-        this.targetAltFt = Math.max(500, Math.round(this.lastTelemetry.altitude / 100) * 100);
+      if (!this.hasCustomAltitude) {
+        this.targetAltFt = Math.max(0, Math.round(this.lastTelemetry.altitude / 50) * 50);
       }
       if (this.lateralMode === 'hdg' && !this.hasCustomHeading) {
         this.targetHdgDeg = Math.round(normalizeHeading(this.lastTelemetry.heading));
       }
-      if (this.targetKias <= 0) {
-        this.targetKias = Math.max(120, Math.round(this.lastTelemetry.kias));
+      if (!this.hasCustomSpeed) {
+        this.targetKias = Math.max(40, Math.round(this.lastTelemetry.kias));
       }
+      this.seedThrottleFromTelemetry(this.lastTelemetry);
+      this.vsToPitchPid.seedIntegral(this.lastTelemetry.pitch);
     }
-
-    this.syncNativeAutopilot();
 
     this.ctx?.emitDiag?.('AP_PP_ENGAGED', {
       lat: this.lateralMode,
@@ -482,54 +622,15 @@ export class AutopilotPlusModule implements IModule {
     this.emitSnapshot(true);
   }
 
-  private shouldUseNativeAutopilot(): boolean {
-    return (
-      this.engaged &&
-      !this.hoverMode &&
-      !this.landingArmed &&
-      this.lateralMode === 'hdg' &&
-      this.verticalMode === 'alt'
-    );
-  }
-
-  private isNativeAutopilotActive(): boolean {
-    return this.shouldUseNativeAutopilot() && Boolean(window.geofs?.autopilot?.on);
-  }
-
-  private syncNativeAutopilot(): void {
-    const ap = window.geofs?.autopilot;
-    if (!ap) return;
-    const useNative = this.shouldUseNativeAutopilot();
-    try {
-      if (useNative) {
-        if (!ap.on) ap.turnOn?.();
-        if (this.lateralMode === 'hdg') {
-          ap.setCourse?.(this.targetHdgDeg);
-          if (ap.values) ap.values.course = this.targetHdgDeg;
-        }
-        if (this.verticalMode === 'alt') {
-          ap.setAltitude?.(this.targetAltFt);
-          if (ap.values) ap.values.altitude = this.targetAltFt;
-        }
-      } else if (ap.on) {
-        ap.turnOff?.();
-      }
-    } catch {
-      // Ignore sim autopilot state errors
-    }
-  }
-
   private disengage(reason?: string): void {
     const wasEngaged = this.engaged;
     this.engaged = false;
     this.landingRetarded = false;
+    this.commandedThrottle = null;
+    this.commandedRoll = null;
+    this.commandedPitch = null;
     this.restoreThrottleAxis?.();
     this.restoreThrottleAxis = undefined;
-    try {
-      window.geofs?.autopilot?.turnOff?.();
-    } catch {
-      // Ignore sim teardown differences
-    }
     if (wasEngaged && this.padEl) {
       clearTimeout(this.disengageTimer);
       this.padEl.classList.add('red-pad');
@@ -571,12 +672,9 @@ export class AutopilotPlusModule implements IModule {
     const rawPitch = Number(controls.rawPitch ?? 0);
     if (!Number.isFinite(rawRoll) || !Number.isFinite(rawPitch)) return false;
 
-    // Once stick/mouse returns near neutral, clear any resting engage baseline
     if (Math.abs(rawRoll) < 0.15) this.engageBaselineRoll = 0;
     if (Math.abs(rawPitch) < 0.15) this.engageBaselinePitch = 0;
 
-    // Require active deflection beyond deadzone AND movement away from the engage baseline
-    // so resting mouse cursor position over the AP++ button in mouse mode does not false-trip.
     const rollDelta = Math.abs(rawRoll - this.engageBaselineRoll);
     const pitchDelta = Math.abs(rawPitch - this.engageBaselinePitch);
     const activeInput =
@@ -591,51 +689,45 @@ export class AutopilotPlusModule implements IModule {
     return false;
   }
 
-  private evaluateEnvelope(t: FlightTelemetry): ApPpFmaState['protection'] {
-    if (t.groundContact) return null;
-    const vne = t.aircraft?.vSpeeds?.Vne ?? 380;
-    const mmo = t.aircraft?.machSpeeds?.Vne ?? 0.92;
-    if (t.aoa > 14.5 || (t.aglFeet > 100 && t.kias < 85 && t.aircraft?.category !== 'rotorcraft' && !this.hoverMode)) {
-      return 'ALPHA FLOOR';
-    }
-    if (t.kias > vne * 0.98 || t.mach > mmo * 0.99) {
-      return 'OVERSPEED';
-    }
-    if (Math.abs(t.roll) > 33) {
-      return 'BANK LIMIT';
-    }
-    return null;
-  }
-
-  private stepThrottleChannel(t: FlightTelemetry, dt: number, protection: ApPpFmaState['protection']): void {
+  private stepThrottleChannel(
+    t: FlightTelemetry,
+    dt: number,
+    _limits: AircraftControlLimits,
+    protection: ApPpFmaState['protection']
+  ): void {
     if (this.activeFailures.has('pitot')) return;
+
+    const applyThrottle = (val: number) => {
+      const clamped = clamp(val, 0, 1);
+      this.commandedThrottle = Number(clamped.toFixed(3));
+      this.ctx?.sim.setThrottle(clamped);
+    };
 
     if (this.hoverMode) {
       const altErr = this.targetAltFt - t.altitude;
       const desiredVs = clamp(altErr * 1.5, -600, 600);
       const vsErr = desiredVs - t.vs;
-      const collCmd = clamp(0.54 + vsErr * 0.00045, 0.05, 0.98);
-      this.ctx?.sim.setThrottle(collCmd);
+      applyThrottle(clamp(0.54 + vsErr * 0.00045, 0.05, 0.98));
       return;
     }
 
     if (protection === 'ALPHA FLOOR') {
-      this.ctx?.sim.setThrottle(1.0);
+      applyThrottle(1.0);
       return;
     }
     if (protection === 'OVERSPEED') {
-      this.ctx?.sim.setThrottle(0.05);
+      applyThrottle(0.05);
       return;
     }
 
     if (this.landingArmed && !this.landingRetarded && t.aglFeet <= 27 && !t.groundContact) {
       this.landingRetarded = true;
       this.verticalMode = 'flare';
-      this.ctx?.sim.setThrottle(0);
+      applyThrottle(0);
       return;
     }
     if (this.landingRetarded) {
-      this.ctx?.sim.setThrottle(0);
+      applyThrottle(0);
       if (t.groundContact && window.controls?.airbrakes) {
         window.controls.airbrakes.positionTarget = 1;
       }
@@ -644,123 +736,185 @@ export class AutopilotPlusModule implements IModule {
 
     if (this.verticalMode === 'flch' || this.verticalMode === 'vnav') {
       const altDiff = this.targetAltFt - t.altitude;
-      if (Math.abs(altDiff) > 350) {
-        // FLCH: climb at CLB thrust, descend at IDLE
-        this.ctx?.sim.setThrottle(altDiff > 0 ? 0.92 : 0.04);
+      if (Math.abs(altDiff) > 250) {
+        applyThrottle(altDiff > 0 ? 0.92 : 0.04);
         return;
       }
     }
 
-    if (this.speedMode === 'off') return;
+    if (this.speedMode === 'off') {
+      this.commandedThrottle = null;
+      return;
+    }
 
-    // Automatic KIAS <-> Mach crossover in climb/cruise
     const crossAlt = crossoverAltitudeFt(this.targetKias, this.targetMach);
     const effectiveKias =
       this.speedMode === 'mach' || (this.verticalMode === 'vnav' && t.altitude >= crossAlt)
         ? machToKias(this.targetMach, t.altitude)
         : this.targetKias;
 
-    const speedErr = effectiveKias - t.kias;
-    const throttleCmd = this.throttlePid.step(speedErr, dt);
-    this.ctx?.sim.setThrottle(clamp(throttleCmd, 0, 1));
+    const throttleCmd = this.throttlePid.stepMeasurement(effectiveKias, t.kias, dt);
+    applyThrottle(throttleCmd);
   }
 
-  private stepLateralChannel(t: FlightTelemetry, dt: number): void {
+  private stepLateralChannel(
+    t: FlightTelemetry,
+    dt: number,
+    limits: AircraftControlLimits
+  ): void {
     const hydFail = this.activeFailures.has('hydraulics') || this.activeFailures.has('controls');
-    const maxBank = this.lateralMode === 'hold' && t.kias < 180 ? 15 : hydFail ? 15 : 25;
+    const maxBank =
+      this.lateralMode === 'hold' && t.kias < 180
+        ? Math.min(15, limits.maxBankDeg)
+        : hydFail
+          ? Math.min(15, limits.maxBankDeg)
+          : limits.maxBankDeg;
 
     if (this.hoverMode) {
-      // Self-leveling rotorcraft SAS roll damping
-      const rollCmd = this.rollPid.step(0 - t.roll, dt);
-      if (window.controls) {
-        window.controls.roll = clamp(rollCmd, -0.5, 0.5);
-      }
+      const rollCmd = clamp(this.rollPid.stepMeasurement(0, t.roll, dt), -0.5, 0.5);
+      this.commandedRoll = Number(rollCmd.toFixed(3));
+      this.ctx?.sim.setFlightControls({ roll: rollCmd });
       return;
     }
 
-    if (this.lateralMode === 'off') return;
+    if (this.lateralMode === 'off') {
+      this.commandedRoll = null;
+      this.activeLegTrackDeg = null;
+      this.activeXteNm = null;
+      return;
+    }
 
     if (this.landingArmed && t.groundContact) {
-      // Wing-level rollout on runway
-      const rollCmd = this.rollPid.step(0 - t.roll, dt);
-      if (window.controls) {
-        window.controls.roll = clamp(rollCmd, -0.4, 0.4);
-      }
+      const rollCmd = clamp(this.rollPid.stepMeasurement(0, t.roll, dt), -0.4, 0.4);
+      this.commandedRoll = Number(rollCmd.toFixed(3));
+      this.ctx?.sim.setFlightControls({ roll: rollCmd });
       return;
     }
 
-    // Hybrid Override: delegate basic HDG to native GeoFS autopilot ONLY when native AP is active
-    if (this.lateralMode === 'hdg' && this.isNativeAutopilotActive() && Math.abs(t.roll) <= 30) {
-      const ap = window.geofs?.autopilot;
-      if (ap?.values) {
-        (ap.values as Record<string, unknown>).course = this.targetHdgDeg;
-      }
-      return;
-    }
-
-    // Custom PID roll guidance for HOLD, LAT/LON, WPT, LOC, or mixed-mode HDG
     let desiredHeading = this.targetHdgDeg;
+    const windSpeedKts = Number(window.weather?.currentWindSpeed ?? 0);
+    const windDirFromDeg = Number(
+      (window.weather as { currentWindDirection?: number } | undefined)?.currentWindDirection ?? 0
+    );
+    const ktas = kiasToKtas(t.kias, t.altitude);
+
     if (this.lateralMode === 'hold') {
-      const windSpeedKts = Number(window.weather?.currentWindSpeed ?? 0);
-      const windDirFromDeg = Number((window.weather as { currentWindDirection?: number } | undefined)?.currentWindDirection ?? 0);
+      this.activeLegTrackDeg = null;
+      this.activeXteNm = null;
       const res = stepHoldPattern(this.holdConfig, t.lat, t.lon, t.heading, dt, {
-        tasKts: kiasToKtas(t.kias, t.altitude),
+        tasKts: ktas,
         windSpeedKts: Number.isFinite(windSpeedKts) ? windSpeedKts : 0,
         windDirFromDeg: Number.isFinite(windDirFromDeg) ? windDirFromDeg : 0
       });
       desiredHeading = res.targetHeadingDeg;
-    } else if (this.lateralMode === 'latlon' || this.lateralMode === 'wpt') {
-      if (this.lateralMode === 'wpt' && this.routeWaypoints.length > 0) {
-        const distNm = greatCircleDistanceNm(t.lat, t.lon, this.targetLat, this.targetLon);
-        const captureNm = Math.max(0.8, (Math.max(0, t.groundSpeed) / 3600) * 15);
-        if (distNm <= captureNm && this.routeIndex + 1 < this.routeWaypoints.length) {
-          this.routeIndex++;
-          const next = this.routeWaypoints[this.routeIndex];
-          this.targetLat = next.lat;
-          this.targetLon = next.lon;
-          this.waypointName = next.ident;
-          if (next.altitudeFt && next.altitudeFt > 0 && this.verticalMode === 'vnav') {
-            this.targetAltFt = clamp(Math.round(next.altitudeFt), 0, 80000);
-          }
-          this.ctx?.anchors.showToast(`LNAV → ${next.ident} (${this.routeIndex + 1}/${this.routeWaypoints.length})`);
-        }
-      }
+    } else if (this.lateralMode === 'latlon') {
+      this.activeLegTrackDeg = null;
+      this.activeXteNm = null;
       desiredHeading = greatCircleBearingDeg(t.lat, t.lon, this.targetLat, this.targetLon);
+    } else if (this.lateralMode === 'nav' || this.lateralMode === 'wpt') {
+      if (this.routeWaypoints.length > 0) {
+        const fromLat = this.prevWaypoint?.lat ?? t.lat;
+        const fromLon = this.prevWaypoint?.lon ?? t.lon;
+        const distNm = greatCircleDistanceNm(t.lat, t.lon, this.targetLat, this.targetLon);
+        const legTrackDeg = greatCircleBearingDeg(fromLat, fromLon, this.targetLat, this.targetLon);
+        const xteNm = crossTrackErrorNm(t.lat, t.lon, fromLat, fromLon, this.targetLat, this.targetLon);
+        this.activeLegTrackDeg = Math.round(legTrackDeg);
+        this.activeXteNm = Number(xteNm.toFixed(2));
+
+        const passed = isWaypointPassed(t.lat, t.lon, fromLat, fromLon, this.targetLat, this.targetLon);
+        if (this.routeIndex + 1 < this.routeWaypoints.length) {
+          const nextWp = this.routeWaypoints[this.routeIndex + 1];
+          const nextTrack = greatCircleBearingDeg(this.targetLat, this.targetLon, nextWp.lat, nextWp.lon);
+          const turnAngle = Math.abs(headingDeltaDeg(nextTrack, legTrackDeg));
+          const leadNm = computeTurnLeadNm(ktas, maxBank, turnAngle);
+          if (distNm <= leadNm || (distNm <= 3.0 && passed)) {
+            this.selectWaypointIndex(this.routeIndex + 1);
+          }
+        } else if (distNm <= 0.6 || (distNm <= 2.0 && passed)) {
+          this.targetHdgDeg = Math.round(legTrackDeg);
+          this.hasCustomHeading = true;
+          this.lateralMode = 'hdg';
+          this.activeLegTrackDeg = null;
+          this.activeXteNm = null;
+          this.ctx?.anchors.showToast('NAV Complete → HDG Hold');
+        }
+
+        const directBrg = greatCircleBearingDeg(t.lat, t.lon, this.targetLat, this.targetLon);
+        if (this.lateralMode === 'nav' || this.lateralMode === 'wpt') {
+          const interceptDeg = clamp(-xteNm * 18, -35, 35);
+          const desiredTrack = distNm < 1.5 ? directBrg : normalizeHeading(legTrackDeg + interceptDeg);
+          const wca = computeWcaDeg(
+            desiredTrack,
+            ktas,
+            Number.isFinite(windSpeedKts) ? windSpeedKts : 0,
+            Number.isFinite(windDirFromDeg) ? windDirFromDeg : 0
+          );
+          desiredHeading = normalizeHeading(desiredTrack + wca);
+        } else {
+          desiredHeading = this.targetHdgDeg;
+        }
+      } else {
+        this.lateralMode = 'hdg';
+        desiredHeading = this.targetHdgDeg;
+      }
+    } else {
+      this.activeLegTrackDeg = null;
+      this.activeXteNm = null;
     }
 
     const hdgErr = headingDeltaDeg(desiredHeading, t.heading);
-    const desiredBank = clamp(hdgErr * 0.9, -maxBank, maxBank);
-    const bankErr = desiredBank - t.roll;
-    const rollCmd = this.rollPid.step(bankErr, dt) * (hydFail ? 0.5 : 1.0);
+    const desiredBank = clamp(hdgErr * 0.85, -maxBank, maxBank);
+    const aeroScale = computeAeroGainScale(t.kias, limits);
+    const rollCmd = clamp(
+      this.rollPid.stepMeasurement(desiredBank, t.roll, dt) * aeroScale * (hydFail ? 0.5 : 1.0),
+      -0.75,
+      0.75
+    );
 
-    if (window.controls && Number.isFinite(rollCmd)) {
-      window.controls.roll = clamp(rollCmd, -0.7, 0.7);
+    if (Number.isFinite(rollCmd)) {
+      this.commandedRoll = Number(rollCmd.toFixed(3));
+      this.ctx?.sim.setFlightControls({ roll: rollCmd });
     }
   }
 
-  private stepVerticalChannel(t: FlightTelemetry, dt: number, protection: ApPpFmaState['protection']): void {
-    const controls = window.controls;
-    if (!controls) return;
+  private stepVerticalChannel(
+    t: FlightTelemetry,
+    dt: number,
+    limits: AircraftControlLimits,
+    protection: ApPpFmaState['protection']
+  ): void {
+    const aeroScale = computeAeroGainScale(t.kias, limits);
+    const applyPitch = (desiredPitch: number, minOut = -0.65, maxOut = 0.65) => {
+      const pitchCmd = clamp(
+        this.pitchPid.stepMeasurement(desiredPitch, t.pitch, dt) * aeroScale,
+        minOut,
+        maxOut
+      );
+      if (Number.isFinite(pitchCmd)) {
+        this.commandedPitch = Number(pitchCmd.toFixed(3));
+        this.ctx?.sim.setFlightControls({ pitch: pitchCmd });
+      }
+    };
 
     if (this.hoverMode) {
-      // Arrest forward drift into a steady hover
       const desiredPitch = clamp(-t.groundSpeed * 0.12, -8, 8);
-      controls.pitch = clamp(this.pitchPid.step(desiredPitch - t.pitch, dt), -0.5, 0.5);
+      applyPitch(desiredPitch, -0.5, 0.5);
       return;
     }
 
     if (protection === 'ALPHA FLOOR') {
-      const pitchCmd = this.pitchPid.step(-2 - t.pitch, dt);
-      controls.pitch = clamp(pitchCmd, -0.6, 0.6);
+      applyPitch(-2, -0.6, 0.6);
       return;
     }
     if (protection === 'OVERSPEED') {
-      const pitchCmd = this.pitchPid.step(6 - t.pitch, dt);
-      controls.pitch = clamp(pitchCmd, -0.6, 0.6);
+      applyPitch(6, -0.6, 0.6);
       return;
     }
 
-    if (this.verticalMode === 'off') return;
+    if (this.verticalMode === 'off') {
+      this.commandedPitch = null;
+      return;
+    }
 
     if (this.landingArmed && t.aglFeet <= 50 && !t.groundContact && this.verticalMode !== 'flare') {
       this.verticalMode = 'flare';
@@ -769,48 +923,51 @@ export class AutopilotPlusModule implements IModule {
     if (this.verticalMode === 'flare') {
       const flareProgress = clamp((50 - t.aglFeet) / 50, 0, 1);
       const targetPitch = t.groundContact ? 0 : 1.5 + flareProgress * 3.0;
-      controls.pitch = clamp(this.pitchPid.step(targetPitch - t.pitch, dt), -0.4, 0.5);
-      return;
-    }
-
-    // Hybrid Override: basic ALT delegates to native GeoFS autopilot ONLY when native AP is active
-    if (this.verticalMode === 'alt' && this.isNativeAutopilotActive() && window.geofs?.autopilot?.values) {
-      (window.geofs.autopilot.values as Record<string, unknown>).altitude = this.targetAltFt;
+      applyPitch(targetPitch, -0.4, 0.5);
       return;
     }
 
     const altErr = this.targetAltFt - t.altitude;
 
-    if ((this.verticalMode === 'flch' || this.verticalMode === 'vnav') && Math.abs(altErr) > 350) {
+    if ((this.verticalMode === 'flch' || this.verticalMode === 'vnav') && Math.abs(altErr) > 250) {
       const crossAlt = crossoverAltitudeFt(this.targetKias, this.targetMach);
       const targetSpd =
-        this.speedMode === 'mach' || t.altitude >= crossAlt ? machToKias(this.targetMach, t.altitude) : this.targetKias;
-      // Pitch up if faster than target speed during climb, pitch down if slower
+        this.speedMode === 'mach' || (this.verticalMode === 'vnav' && t.altitude >= crossAlt)
+          ? machToKias(this.targetMach, t.altitude)
+          : this.targetKias;
       const spdDiff = t.kias - targetSpd;
       const basePitch = altErr > 0 ? 7.5 : -4.5;
-      const desiredPitch = clamp(basePitch + this.speedPitchPid.step(spdDiff, dt), -14, 18);
-      const pitchCmd = this.pitchPid.step(desiredPitch - t.pitch, dt);
-      if (Number.isFinite(pitchCmd)) controls.pitch = clamp(pitchCmd, -0.6, 0.6);
+      const desiredPitch = clamp(
+        basePitch + this.speedPitchPid.step(spdDiff, dt),
+        limits.maxDescendPitchDeg,
+        limits.maxClimbPitchDeg
+      );
+      applyPitch(desiredPitch);
       return;
     }
 
-    // Auto-V/S, custom ALT hold, manual V/S, or G/S capture
     let desiredVs = this.targetVsFpm;
     if (this.verticalMode === 'gs' && Number.isFinite(t.glideslopeDeviation)) {
       desiredVs = clamp(-700 + Number(t.glideslopeDeviation) * 250, -1800, 500);
-    } else if (
-      this.autoVs ||
-      this.verticalMode === 'alt' ||
-      this.verticalMode === 'flch' ||
-      this.verticalMode === 'vnav'
-    ) {
-      desiredVs = clamp(altErr * 2.5, -2400, 2400);
+    } else if (this.verticalMode === 'vs' && !this.autoVs) {
+      const captureBand = Math.max(120, Math.abs(this.targetVsFpm) * 0.12);
+      if (Math.abs(altErr) <= captureBand && (altErr * this.targetVsFpm > 0 || Math.abs(altErr) < 80)) {
+        this.verticalMode = 'alt';
+        this.autoVs = true;
+        desiredVs = clamp(altErr * 2.5, limits.maxDescendVsFpm, limits.maxClimbVsFpm);
+      } else {
+        desiredVs = clamp(this.targetVsFpm, limits.maxDescendVsFpm, limits.maxClimbVsFpm);
+      }
+    } else {
+      desiredVs = clamp(altErr * 2.5, limits.maxDescendVsFpm, limits.maxClimbVsFpm);
     }
 
-    const vsErr = desiredVs - t.vs;
-    const desiredPitch = clamp(t.pitch + vsErr * 0.0035, -12, 16);
-    const pitchCmd = this.pitchPid.step(desiredPitch - t.pitch, dt);
-    if (Number.isFinite(pitchCmd)) controls.pitch = clamp(pitchCmd, -0.6, 0.6);
+    const desiredPitch = clamp(
+      this.vsToPitchPid.stepMeasurement(desiredVs, t.vs, dt),
+      limits.maxDescendPitchDeg,
+      limits.maxClimbPitchDeg
+    );
+    applyPitch(desiredPitch);
   }
 
   private updateFmaLabels(): void {
@@ -827,7 +984,8 @@ export class AutopilotPlusModule implements IModule {
         ? 'IDLE'
         : this.fma.protection === 'ALPHA FLOOR'
           ? 'TOGA'
-          : this.verticalMode === 'flch' || this.verticalMode === 'vnav'
+          : (this.verticalMode === 'flch' || this.verticalMode === 'vnav') &&
+              Math.abs(this.targetAltFt - (this.lastTelemetry?.altitude ?? 0)) > 250
             ? this.targetAltFt > (this.lastTelemetry?.altitude ?? 0)
               ? 'THR CLB'
               : 'THR IDLE'
@@ -861,8 +1019,8 @@ export class AutopilotPlusModule implements IModule {
           ? `HOLD ${this.holdConfig.phase === 'inbound' ? 'IN' : this.holdConfig.phase === 'outbound' ? 'OUT' : 'TRN'}`
           : this.lateralMode === 'latlon'
             ? 'LAT/LON'
-            : this.lateralMode === 'wpt'
-              ? 'WPT'
+            : this.lateralMode === 'nav' || this.lateralMode === 'wpt'
+              ? 'NAV'
               : this.lateralMode === 'loc'
                 ? 'LOC'
                 : 'HDG';
@@ -887,7 +1045,13 @@ export class AutopilotPlusModule implements IModule {
     const cross = crossoverAltitudeFt(this.targetKias, this.targetMach);
     let dist: number | null = null;
     let brg: number | null = null;
-    if (t && (this.lateralMode === 'hold' || this.lateralMode === 'latlon' || this.lateralMode === 'wpt')) {
+    if (
+      t &&
+      (this.lateralMode === 'hold' ||
+        this.lateralMode === 'latlon' ||
+        this.lateralMode === 'wpt' ||
+        this.lateralMode === 'nav')
+    ) {
       const lat = this.lateralMode === 'hold' ? this.holdConfig.fixLat : this.targetLat;
       const lon = this.lateralMode === 'hold' ? this.holdConfig.fixLon : this.targetLon;
       dist = Number(greatCircleDistanceNm(t.lat, t.lon, lat, lon).toFixed(1));
@@ -919,15 +1083,23 @@ export class AutopilotPlusModule implements IModule {
       waypointName: this.waypointName,
       routeIndex: this.routeWaypoints.length > 0 ? this.routeIndex : undefined,
       routeLength: this.routeWaypoints.length > 0 ? this.routeWaypoints.length : undefined,
+      routeSource: this.routeSource,
+      activeLegTrackDeg: this.activeLegTrackDeg,
+      crossTrackErrorNm: this.activeXteNm,
       landingArmed: this.landingArmed,
       landingRetarded: this.landingRetarded,
       envelopeProtection: this.envelopeProtection,
       hoverMode: this.hoverMode,
-      isRotorcraft: t?.aircraft?.category === 'rotorcraft' || t?.collective !== null && t?.collective !== undefined,
+      isRotorcraft:
+        t?.aircraft?.category === 'rotorcraft' ||
+        (t?.collective !== null && t?.collective !== undefined),
       ktas,
       crossoverAltFt: cross,
       distanceToFixNm: dist,
       bearingToFixDeg: brg,
+      commandedThrottle: this.commandedThrottle,
+      commandedRoll: this.commandedRoll,
+      commandedPitch: this.commandedPitch,
       holdConfig: { ...this.holdConfig },
       fma: { ...this.fma },
       degradedReason
@@ -936,7 +1108,7 @@ export class AutopilotPlusModule implements IModule {
 
   private emitSnapshot(force: boolean): void {
     if (!this.ctx) return;
-    if (force || (this.lastTelemetry && this.lastTelemetry.timestamp - this.lastEmitMs >= 250)) {
+    if (force || (this.lastTelemetry && this.lastTelemetry.timestamp - this.lastEmitMs >= 200)) {
       this.lastEmitMs = this.lastTelemetry?.timestamp ?? Date.now();
       this.ctx.emitEvent('autopilot-pp:state', this.getSnapshot());
     }

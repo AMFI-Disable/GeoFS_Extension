@@ -158,6 +158,7 @@ export interface GeoFSInstruments {
 export interface GeoFSControls {
   axisSetters?: { throttle?: { process?: (...args: unknown[]) => unknown } };
   throttle?: number;
+  rawThrottle?: number;
   throttleLeft?: number;
   throttleRight?: number;
   throttle1?: number;
@@ -207,10 +208,29 @@ export interface GeoFSCesiumEntity {
   [key: string]: unknown;
 }
 
+export interface GeoFSFlightPlanWaypoint {
+  ident?: string;
+  type?: string;
+  lat?: number;
+  lon?: number;
+  alt?: number | string;
+  spd?: number | string;
+  heading?: number;
+  distance?: number;
+  [key: string]: unknown;
+}
+
+export interface GeoFSFlightPlan {
+  waypointArray?: GeoFSFlightPlanWaypoint[];
+  selectedWaypoint?: number;
+  [key: string]: unknown;
+}
+
 export interface GeoFSGlobal {
   version?: string | number;
   isPaused?: () => boolean;
   debug?: { fps?: number | string; [key: string]: unknown };
+  flightPlan?: GeoFSFlightPlan;
   autopilot?: {
     on?: boolean;
     turnOn?: () => void;

@@ -204,16 +204,83 @@ export class SimAdapter {
     if (!c) return;
     const clamped = Math.max(-1, Math.min(1, value));
     if (typeof c.manipulatorSetters?.setThrottle === 'function') {
-      c.manipulatorSetters.setThrottle(clamped);
-    } else {
-      c.throttle = clamped;
+      try {
+        c.manipulatorSetters.setThrottle(clamped);
+      } catch {
+        // Fall through to direct axis assignment
+      }
     }
+    c.throttle = clamped;
+    if (typeof c.rawThrottle === 'number') c.rawThrottle = clamped;
     if (c.throttleLeft !== undefined) c.throttleLeft = clamped;
     if (c.throttleRight !== undefined) c.throttleRight = clamped;
     if (c.throttle1 !== undefined) c.throttle1 = clamped;
     if (c.throttle2 !== undefined) c.throttle2 = clamped;
     if (c.throttle3 !== undefined) c.throttle3 = clamped;
     if (c.throttle4 !== undefined) c.throttle4 = clamped;
+    if (clamped > 0.02 && c.reversers) {
+      c.reversers = false;
+    }
+  }
+
+  public setFlightControls(cmd: { roll?: number; pitch?: number; yaw?: number }): void {
+    const c = window.controls;
+    if (!c) return;
+    if (typeof cmd.roll === 'number' && Number.isFinite(cmd.roll)) {
+      c.roll = Math.max(-1, Math.min(1, cmd.roll));
+    }
+    if (typeof cmd.pitch === 'number' && Number.isFinite(cmd.pitch)) {
+      c.pitch = Math.max(-1, Math.min(1, cmd.pitch));
+    }
+    if (typeof cmd.yaw === 'number' && Number.isFinite(cmd.yaw)) {
+      c.yaw = Math.max(-1, Math.min(1, cmd.yaw));
+    }
+  }
+
+  public getNativeFlightPlan(): Array<{
+    ident: string;
+    lat: number;
+    lon: number;
+    altitudeFt?: number;
+    speedKts?: number;
+  }> {
+    const rawList = window.geofs?.flightPlan?.waypointArray;
+    if (!Array.isArray(rawList) || rawList.length === 0) return [];
+    const result: Array<{ ident: string; lat: number; lon: number; altitudeFt?: number; speedKts?: number }> = [];
+    for (let i = 0; i < rawList.length; i++) {
+      const wp = rawList[i];
+      if (!wp) continue;
+      const lat = Number(wp.lat);
+      const lon = Number(wp.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      let altitudeFt: number | undefined;
+      if (typeof wp.alt === 'number' && Number.isFinite(wp.alt) && wp.alt > 0) {
+        altitudeFt = Math.round(wp.alt);
+      } else if (typeof wp.alt === 'string') {
+        const flMatch = wp.alt.trim().match(/^FL(\d+)$/i);
+        if (flMatch) {
+          altitudeFt = Number(flMatch[1]) * 100;
+        } else {
+          const parsedAlt = Number.parseFloat(wp.alt);
+          if (Number.isFinite(parsedAlt) && parsedAlt > 0) altitudeFt = Math.round(parsedAlt);
+        }
+      }
+      let speedKts: number | undefined;
+      if (typeof wp.spd === 'number' && Number.isFinite(wp.spd) && wp.spd > 10) {
+        speedKts = Math.round(wp.spd);
+      } else if (typeof wp.spd === 'string') {
+        const parsedSpd = Number.parseFloat(wp.spd);
+        if (Number.isFinite(parsedSpd) && parsedSpd > 10) speedKts = Math.round(parsedSpd);
+      }
+      result.push({
+        ident: String(wp.ident || wp.type || `WPT${i + 1}`).trim(),
+        lat: Math.max(-90, Math.min(90, lat)),
+        lon: Math.max(-180, Math.min(180, lon)),
+        ...(altitudeFt !== undefined ? { altitudeFt } : {}),
+        ...(speedKts !== undefined ? { speedKts } : {})
+      });
+    }
+    return result;
   }
 
   public stopEngines(): boolean {

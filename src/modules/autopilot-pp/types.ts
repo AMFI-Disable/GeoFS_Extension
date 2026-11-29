@@ -1,4 +1,4 @@
-export type ApPpLateralMode = 'off' | 'hdg' | 'latlon' | 'wpt' | 'hold' | 'loc';
+export type ApPpLateralMode = 'off' | 'hdg' | 'nav' | 'latlon' | 'wpt' | 'hold' | 'loc';
 export type ApPpVerticalMode = 'off' | 'alt' | 'vs' | 'flch' | 'vnav' | 'gs' | 'flare';
 export type ApPpSpeedMode = 'off' | 'kts' | 'mach';
 export type ApPpHoldTurnDir = 'R' | 'L';
@@ -35,6 +35,7 @@ export interface ApPpRouteWaypoint {
   lat: number;
   lon: number;
   altitudeFt?: number;
+  speedKts?: number;
 }
 
 export interface ApPpSnapshot {
@@ -54,6 +55,9 @@ export interface ApPpSnapshot {
   waypointName: string;
   routeIndex?: number;
   routeLength?: number;
+  routeSource: 'simbrief' | 'geofs' | 'custom' | null;
+  activeLegTrackDeg: number | null;
+  crossTrackErrorNm: number | null;
   landingArmed: boolean;
   landingRetarded: boolean;
   envelopeProtection: boolean;
@@ -63,6 +67,9 @@ export interface ApPpSnapshot {
   crossoverAltFt: number;
   distanceToFixNm: number | null;
   bearingToFixDeg: number | null;
+  commandedThrottle: number | null;
+  commandedRoll: number | null;
+  commandedPitch: number | null;
   holdConfig: ApPpHoldConfig;
   fma: ApPpFmaState;
   degradedReason: string | null;
@@ -80,8 +87,11 @@ export type ApPpCommand =
   | { type: 'setVs'; fpm: number | null }
   | { type: 'setVerticalMode'; mode: ApPpVerticalMode }
   | { type: 'setLatLon'; lat: number; lon: number; name?: string }
-  | { type: 'setRoute'; waypoints: ApPpRouteWaypoint[] }
+  | { type: 'setRoute'; waypoints: ApPpRouteWaypoint[]; source?: 'simbrief' | 'geofs' | 'custom' }
+  | { type: 'syncNativeFlightPlan' }
   | { type: 'advanceWaypoint' }
+  | { type: 'previousWaypoint' }
+  | { type: 'selectWaypoint'; index: number }
   | { type: 'clearRoute' }
   | { type: 'holdHere'; legMinutes?: number; turnDir?: ApPpHoldTurnDir }
   | { type: 'setHoldConfig'; legMinutes?: number; turnDir?: ApPpHoldTurnDir }
