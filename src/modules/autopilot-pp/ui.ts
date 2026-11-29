@@ -30,16 +30,6 @@ export const AP_PP_PAD_STYLES = `
     align-items: center;
     gap: 3px;
   }
-  #ap-pp-button .ext-ap-pp-beta {
-    font-size: 7px;
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    padding: 0 3px;
-    border-radius: 3px;
-    background: rgba(245, 158, 11, 0.25);
-    border: 1px solid rgba(245, 158, 11, 0.7);
-    color: #fbbf24;
-  }
   #ap-pp-button .ext-ap-pp-fma {
     font-size: 8px;
     letter-spacing: 0.3px;
@@ -88,9 +78,9 @@ export function mountApPpUi(
   bar.innerHTML = `
     <div class="control-pad ext-ap-pp-pad" id="ap-pp-button"
          role="button" tabindex="0" aria-pressed="false"
-         title="AP++ (Beta): Toggle master autopilot & open Side Panel">
+         title="AP++: Toggle master autopilot & open Side Panel">
       <div class="control-pad-label transp-pad ext-ap-pp-label">
-        <span class="ext-ap-pp-title-row">AP++ <span class="ext-ap-pp-beta">BETA</span></span>
+        <span class="ext-ap-pp-title-row">AP++</span>
         <span class="ext-ap-pp-fma">STBY</span>
       </div>
     </div>

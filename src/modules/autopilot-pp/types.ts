@@ -40,7 +40,7 @@ export interface ApPpRouteWaypoint {
 
 export interface ApPpSnapshot {
   engaged: boolean;
-  beta: true;
+  nativeSynced: boolean;
   speedMode: ApPpSpeedMode;
   lateralMode: ApPpLateralMode;
   verticalMode: ApPpVerticalMode;

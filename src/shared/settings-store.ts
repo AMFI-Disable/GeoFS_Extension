@@ -91,7 +91,7 @@ export const MODULE_META: ReadonlyArray<{
   category: ModuleCategory;
 }> = [
   { id: 'autothrottle', name: 'Autothrottle', desc: 'GeoFS PID, reverse thrust, LCD landing pad & OP-SYNC', category: 'flight-control' },
-  { id: 'autopilot-pp', name: 'AP++ (Beta)', desc: 'Unified FCU: VNAV/FLCH, ICAO Hold, LAT/LON, Autoland & Hover', category: 'flight-control' },
+  { id: 'autopilot-pp', name: 'AP++', desc: 'Unified FCU: VNAV/FLCH, ICAO Hold, LAT/LON, Autoland & Hover', category: 'flight-control' },
   { id: 'overpowered-engines', name: 'Overpowered Engines', desc: 'Native thrust/ceiling card & closed-loop SAS', category: 'flight-control' },
   { id: 'flight-path-vector', name: 'Flight Path Vector', desc: 'Cesium 3D velocity vector reticle & glideslope badge', category: 'flight-control' },
   { id: 'information-display', name: 'Information Display', desc: 'HUD telemetry, METAR, Mini-Map & multi-engine % THR', category: 'flight-deck' },

@@ -347,7 +347,7 @@ export function App() {
             enabled={Boolean(settings.modules['autopilot-pp'])}
             snapshot={live?.apPp}
             tabId={activeTab?.id}
-            onEnableBeta={() => {
+            onEnable={() => {
               const nextModules = { ...settings.modules, 'autopilot-pp': true, 'autothrottle': false };
               setSettings((prev) => ({ ...prev, modules: nextModules }));
               void saveExtensionPatch({ modules: nextModules }).then(setSettings);

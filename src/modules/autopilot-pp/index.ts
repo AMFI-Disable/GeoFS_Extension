@@ -19,10 +19,12 @@ import {
   headingDeltaDeg,
   isWaypointPassed,
   kiasToKtas,
+  kiasToMach,
   machToKias,
   normalizeHeading,
   stepHoldPattern
 } from './math';
+import { NativeAutopilotSync } from './native-sync';
 import type {
   ApPpCommand,
   ApPpFmaState,
@@ -37,7 +39,7 @@ import { mountApPpUi } from './ui';
 
 export class AutopilotPlusModule implements IModule {
   public readonly id = 'autopilot-pp';
-  public readonly name = 'AP++ (Beta)';
+  public readonly name = 'AP++';
   public readonly description =
     'Unified Autopilot++ flight management: VNAV/FLCH, Mach crossover, NAV LNAV, racetrack HOLD, LAT/LON, Autoland & Envelope Protection.';
   public readonly supportedMajors = [3, 4] as const;
@@ -96,7 +98,9 @@ export class AutopilotPlusModule implements IModule {
 
   private lastTelemetry: FlightTelemetry | null = null;
   private lastEmitMs = 0;
+  private lastSyncPullMs = 0;
   private stickOverrideSec = 0;
+  private nativeSync = new NativeAutopilotSync();
   private engageBaselineRoll = 0;
   private engageBaselinePitch = 0;
   private hasCustomHeading = false;
@@ -186,11 +190,17 @@ export class AutopilotPlusModule implements IModule {
       this.hasCustomHeading = false;
       this.hasCustomAltitude = false;
       this.hasCustomSpeed = false;
+      this.nativeSync.reset();
       if (this.engaged) {
         this.disengage('AIRCRAFT CHANGE');
       }
     }
     this.lastAircraftId = acId;
+
+    if (telemetry.timestamp - this.lastSyncPullMs >= 200) {
+      this.lastSyncPullMs = telemetry.timestamp;
+      this.pullNativeChanges(telemetry);
+    }
 
     if (telemetry.crashed) {
       if (this.engaged) this.disengage('CRASHED');
@@ -260,6 +270,7 @@ export class AutopilotPlusModule implements IModule {
       this.restoreThrottleAxis?.();
       this.restoreThrottleAxis = undefined;
     }
+    this.nativeSync.reset();
     for (const fn of this.unmounts) fn();
     this.unmounts = [];
     this.barEl = null;
@@ -285,6 +296,10 @@ export class AutopilotPlusModule implements IModule {
         case 'setSpeed':
           if (Number.isFinite(cmd.value) && cmd.value > 0) {
             this.hasCustomSpeed = true;
+            if (this.speedMode === 'off') {
+              this.speedMode = 'kts';
+              if (this.lastTelemetry) this.seedThrottleFromTelemetry(this.lastTelemetry);
+            }
             if (this.speedMode === 'mach') {
               this.targetMach = clamp(cmd.value, 0.2, 3.0);
             } else {
@@ -295,8 +310,15 @@ export class AutopilotPlusModule implements IModule {
         case 'setSpeedMode': {
           const prevMode = this.speedMode;
           this.speedMode = cmd.mode;
-          if (prevMode === 'off' && cmd.mode !== 'off' && this.lastTelemetry) {
-            this.seedThrottleFromTelemetry(this.lastTelemetry);
+          if (this.lastTelemetry) {
+            const altFt = this.lastTelemetry.altitude;
+            if (prevMode === 'kts' && cmd.mode === 'mach') {
+              this.targetMach = Number(clamp(kiasToMach(this.targetKias, altFt), 0.2, 3.0).toFixed(2));
+            } else if (prevMode === 'mach' && cmd.mode === 'kts') {
+              this.targetKias = clamp(Math.round(machToKias(this.targetMach, altFt)), 40, 999);
+            } else if (prevMode === 'off' && cmd.mode !== 'off') {
+              this.seedThrottleFromTelemetry(this.lastTelemetry);
+            }
           }
           break;
         }
@@ -304,6 +326,9 @@ export class AutopilotPlusModule implements IModule {
           if (Number.isFinite(cmd.deg)) {
             this.targetHdgDeg = normalizeHeading(cmd.deg);
             this.hasCustomHeading = true;
+            if (this.lateralMode === 'off') {
+              this.lateralMode = 'hdg';
+            }
           }
           break;
         case 'setLateralMode':
@@ -338,6 +363,9 @@ export class AutopilotPlusModule implements IModule {
           if (Number.isFinite(cmd.feet)) {
             this.targetAltFt = clamp(Math.round(cmd.feet), 0, 80000);
             this.hasCustomAltitude = true;
+            if (this.verticalMode === 'off') {
+              this.verticalMode = 'alt';
+            }
           }
           break;
         case 'setVs':
@@ -346,6 +374,9 @@ export class AutopilotPlusModule implements IModule {
           } else if (Number.isFinite(cmd.fpm)) {
             this.autoVs = false;
             this.targetVsFpm = clamp(Math.round(cmd.fpm), -6000, 6000);
+            if (this.verticalMode === 'off' || this.verticalMode === 'alt') {
+              this.verticalMode = 'vs';
+            }
           }
           break;
         case 'setVerticalMode':
@@ -457,6 +488,7 @@ export class AutopilotPlusModule implements IModule {
           break;
       }
     } finally {
+      this.pushNativeState();
       this.updateFmaLabels();
       this.renderPad();
       this.emitSnapshot(true);
@@ -847,9 +879,24 @@ export class AutopilotPlusModule implements IModule {
         this.lateralMode = 'hdg';
         desiredHeading = this.targetHdgDeg;
       }
+    } else if (this.lateralMode === 'loc') {
+      this.activeLegTrackDeg = Math.round(this.targetHdgDeg);
+      this.activeXteNm = null;
+      const anim = window.geofs?.animation?.values;
+      const rawDev = anim?.NAV1CourseDeviation ?? anim?.NAVCourseDeviation;
+      if (typeof rawDev === 'number' && Number.isFinite(rawDev)) {
+        const intercept = clamp(rawDev * 12, -30, 30);
+        desiredHeading = normalizeHeading(this.targetHdgDeg + intercept);
+      } else {
+        desiredHeading = this.targetHdgDeg;
+      }
     } else {
       this.activeLegTrackDeg = null;
       this.activeXteNm = null;
+    }
+
+    if (this.lateralMode === 'nav' || this.lateralMode === 'wpt') {
+      this.pushNativeState(desiredHeading);
     }
 
     const hdgErr = headingDeltaDeg(desiredHeading, t.heading);
@@ -1058,7 +1105,7 @@ export class AutopilotPlusModule implements IModule {
 
     return {
       engaged: this.engaged,
-      beta: true,
+      nativeSynced: this.nativeSync.isAvailable(),
       speedMode: this.speedMode,
       lateralMode: this.lateralMode,
       verticalMode: this.verticalMode,
@@ -1094,6 +1141,69 @@ export class AutopilotPlusModule implements IModule {
       fma: { ...this.fma },
       degradedReason
     };
+  }
+
+  private pushNativeState(courseOverrideDeg?: number): void {
+    this.nativeSync.pushTargets({
+      courseDeg: courseOverrideDeg ?? this.targetHdgDeg,
+      speedValue: this.speedMode === 'mach' ? this.targetMach : this.targetKias,
+      speedMode: this.speedMode,
+      altitudeFt: this.targetAltFt,
+      vsFpm: this.targetVsFpm,
+      simMajor: this.lastTelemetry?.simMajor ?? this.ctx?.simMajor ?? 4,
+      routeIndex: this.routeWaypoints.length > 0 ? this.routeIndex : undefined,
+      routeSource: this.routeSource
+    });
+  }
+
+  private pullNativeChanges(telemetry: FlightTelemetry): void {
+    const delta = this.nativeSync.pullExternalChanges({ speedMode: this.speedMode });
+    let changed = false;
+
+    if (delta.courseDeg !== undefined) {
+      this.targetHdgDeg = delta.courseDeg;
+      this.hasCustomHeading = true;
+      changed = true;
+    }
+    if (delta.speedMode !== undefined) {
+      this.speedMode = delta.speedMode;
+      changed = true;
+    }
+    if (delta.speedValue !== undefined) {
+      this.hasCustomSpeed = true;
+      if (this.speedMode === 'mach') {
+        this.targetMach = clamp(delta.speedValue, 0.2, 3.0);
+      } else {
+        this.targetKias = clamp(Math.round(delta.speedValue), 30, 999);
+      }
+      changed = true;
+    }
+    if (delta.altitudeFt !== undefined) {
+      this.targetAltFt = clamp(delta.altitudeFt, 0, 80000);
+      this.hasCustomAltitude = true;
+      changed = true;
+    }
+    if (delta.vsFpm !== undefined) {
+      this.autoVs = false;
+      this.targetVsFpm = clamp(delta.vsFpm, -6000, 6000);
+      changed = true;
+    }
+    if (delta.flightPlanChanged) {
+      const plan = this.ctx?.sim.getNativeFlightPlan() ?? [];
+      if (plan.length > 0 && (this.routeSource === 'geofs' || this.routeWaypoints.length === 0)) {
+        this.loadRouteWaypoints(plan, 'geofs');
+        this.nativeSync.markFlightPlanSynced();
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      this.updateFmaLabels();
+      this.renderPad();
+      if (telemetry.timestamp - this.lastEmitMs >= 50) {
+        this.emitSnapshot(true);
+      }
+    }
   }
 
   private emitSnapshot(force: boolean): void {

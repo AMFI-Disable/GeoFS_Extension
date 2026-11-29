@@ -69,7 +69,7 @@ function makeTelemetry(overrides: Partial<FlightTelemetry> = {}): FlightTelemetr
   };
 }
 
-describe('AP++ (Beta) Air-Data & Navigation Math', () => {
+describe('AP++ Air-Data & Navigation Math', () => {
   it('computes KTAS > KIAS at altitude and round-trips Mach/KIAS', () => {
     const ktas = kiasToKtas(280, 30000);
     expect(ktas).toBeGreaterThan(420);
@@ -112,7 +112,7 @@ describe('AP++ (Beta) Air-Data & Navigation Math', () => {
   });
 });
 
-describe('AutopilotPlusModule (Beta)', () => {
+describe('AutopilotPlusModule', () => {
   it('handles HOLD HERE, envelope protection, stick disconnect, and electrical failure', () => {
     const sim = new SimAdapter();
     const setThrottlesSpy = vi.spyOn(sim, 'setThrottle').mockImplementation(() => {});
@@ -142,7 +142,7 @@ describe('AutopilotPlusModule (Beta)', () => {
     };
 
     const mod = new AutopilotPlusModule();
-    expect(mod.name).toContain('Beta');
+    expect(mod.name).toBe('AP++');
     mod.init(ctx);
 
     const g = globalThis as unknown as { window?: Record<string, unknown>; controls?: Record<string, unknown> };

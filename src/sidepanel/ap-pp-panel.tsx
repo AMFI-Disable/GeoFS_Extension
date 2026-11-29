@@ -6,10 +6,10 @@ interface ApPpPanelProps {
   enabled: boolean;
   snapshot: ApPpSnapshot | null | undefined;
   tabId?: number;
-  onEnableBeta: () => void;
+  onEnable: () => void;
 }
 
-export function ApPpPanel({ enabled, snapshot, tabId, onEnableBeta }: ApPpPanelProps) {
+export function ApPpPanel({ enabled, snapshot, tabId, onEnable }: ApPpPanelProps) {
   const [latInput, setLatInput] = useState('37.619');
   const [lonInput, setLonInput] = useState('-122.375');
   const [spdInput, setSpdInput] = useState('');
@@ -26,15 +26,14 @@ export function ApPpPanel({ enabled, snapshot, tabId, onEnableBeta }: ApPpPanelP
       <div class="panel-card">
         <div class="section-heading" style="display:flex;align-items:center;justify-content:space-between">
           <span>AP++ Flight Management</span>
-          <span class="badge badge--warn">BETA</span>
         </div>
         <div style="font-size:11px;color:var(--muted);line-height:1.45;margin-bottom:10px">
           Unified Autopilot++ replaces the standalone <code>A/THR</code> bar with a compact <code>AP++</code> pad
           and brings VNAV/FLCH, Mach crossover, racetrack HOLD, LAT/LON great-circle steering, Autoland, and Envelope
           Protection into this Side Panel.
         </div>
-        <button type="button" class="btn-sm active" style="width:100%" onClick={onEnableBeta}>
-          Enable AP++ (Beta)
+        <button type="button" class="btn-sm active" style="width:100%" onClick={onEnable}>
+          Enable AP++
         </button>
       </div>
     );
@@ -49,7 +48,7 @@ export function ApPpPanel({ enabled, snapshot, tabId, onEnableBeta }: ApPpPanelP
       <div class="panel-card">
         <div class="section-heading" style="display:flex;align-items:center;justify-content:space-between">
           <span>Flight Mode Annunciator</span>
-          <span class="badge badge--warn">BETA</span>
+          {ap?.nativeSynced && <span class="badge badge--ok">SYNCED</span>}
         </div>
 
         <div class="telemetry-strip" style="grid-template-columns:repeat(3,1fr);margin-bottom:8px">
