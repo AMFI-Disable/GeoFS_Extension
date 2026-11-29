@@ -20,7 +20,8 @@
 
 ### Added
 
-- Implemented full **NAV** lateral navigation mode in **AP++** (`src/modules/autopilot-pp/index.ts`, `math.ts`, `src/sidepanel/ap-pp-panel.tsx`) supporting SimBrief OFP routes and native `geofs.flightPlan` import (`Sync GeoFS`), cross-track error (XTE) steering, wind correction angle (WCA), turn anticipation, automatic waypoint sequencing, and `VNAV` altitude steps.
+- Graduated **AP++** out of beta (`src/modules/autopilot-pp/`, `src/sidepanel/ap-pp-panel.tsx`, `src/shared/settings-store.ts`), removing all beta indicators and adding bidirectional synchronization (`NativeAutopilotSync`) across `HDG`, `SPD`/`Mach`, `ALT`, `V/S`, and `NAV` (`geofs.flightPlan` & `selectedWaypoint`) without echo loops or native autopilot fights.
+- Implemented `LOC` localizer course-deviation tracking, smooth `KTS ↔ Mach` target conversion at current altitude, and smart mode activation when setting targets from `OFF` in **AP++**.
 - Added closed-loop flight-dynamics tests in [`tests/autopilot-pp.test.ts`](tests/autopilot-pp.test.ts) covering `SPD` (KIAS/Mach), `HDG`, `NAV`, `ALT`, `V/S` capture, and GA envelope limits across GeoFS V3.9 and V4.0.
 
 ### Documentation
