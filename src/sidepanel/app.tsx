@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { resolveEffectiveOs } from '../core/keyboard-translator';
 import { REALISM_OPTION_GROUPS, REALISM_OPTION_META } from '../modules/realism-pack';
 import { HelpLabel, SETTING_TIPS } from '../shared/help-tip';
@@ -85,6 +85,7 @@ export function App() {
   };
   const [geofsTabs, setGeofsTabs] = useState<GeoFSTabInfo[]>([]);
   const [selectedTabId, setSelectedTabId] = useState<number | undefined>(undefined);
+  const lastPushMsRef = useRef(0);
 
   useEffect(() => {
     void loadSplitSettings().then(setSettings);
@@ -112,6 +113,7 @@ export function App() {
 
     const onRuntimeMessage = (msg: { type?: string; telemetry?: LiveTelemetrySummary; entry?: DiagEntry }) => {
       if (msg?.type === 'GEOFS_EXT_LIVE_TELEMETRY_EVENT' && msg.telemetry) {
+        lastPushMsRef.current = Date.now();
         setLive(msg.telemetry);
       } else if (msg?.type === 'GEOFS_EXT_DIAG_EVENT' && msg.entry) {
         const incoming = msg.entry;
@@ -123,7 +125,11 @@ export function App() {
     };
     chrome.runtime?.onMessage?.addListener(onRuntimeMessage);
 
-    const timer = setInterval(refreshLive, 1200);
+    const timer = setInterval(() => {
+      if (Date.now() - lastPushMsRef.current > 2000) {
+        refreshLive();
+      }
+    }, 1500);
     return () => {
       clearInterval(timer);
       unsubSettings();

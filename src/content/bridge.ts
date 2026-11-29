@@ -29,16 +29,21 @@ function appendDiag(entry: DiagEntry): void {
   }
 }
 
+function postToPage(payload: Record<string, unknown>): void {
+  const targetOrigin =
+    typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
+      ? window.location.origin
+      : '*';
+  window.postMessage({ source: 'geofs-ext', ...payload }, targetOrigin);
+}
+
 function broadcastSettings(settings: ExtensionSettings): void {
-  window.postMessage(
-    {
-      type: 'GEOFS_EXT_SETTINGS',
-      settings,
-      audioBase: chrome.runtime.getURL('audio/'),
-      assetBase: chrome.runtime.getURL('assets/')
-    },
-    '*'
-  );
+  postToPage({
+    type: 'GEOFS_EXT_SETTINGS',
+    settings,
+    audioBase: chrome.runtime.getURL('audio/'),
+    assetBase: chrome.runtime.getURL('assets/')
+  });
 }
 
 function mergePatch(current: ExtensionSettings, patch: Partial<ExtensionSettings>): ExtensionSettings {
@@ -172,7 +177,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     refreshSettings();
     sendResponse({ ok: true });
   } else if (msg?.type === 'GEOFS_EXT_AP_PP_COMMAND' && msg.command) {
-    window.postMessage({ type: 'GEOFS_EXT_AP_PP_COMMAND', command: msg.command }, '*');
+    postToPage({ type: 'GEOFS_EXT_AP_PP_COMMAND', command: msg.command });
     sendResponse({ ok: true });
   } else if (msg?.type === 'GEOFS_EXT_PING') {
     sendResponse({ ok: true });

@@ -39,6 +39,14 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
   };
 
   const startSuite = (simMajor: 3 | 4) => {
+    const postToPage = (payload: Record<string, unknown>) => {
+      const targetOrigin =
+        typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
+          ? window.location.origin
+          : '*';
+      window.postMessage({ source: 'geofs-ext', ...payload }, targetOrigin);
+    };
+
     const emitDiag = (code: string, payload?: unknown) => {
       const payloadLevel =
         payload && typeof payload === 'object' && 'level' in payload
@@ -55,7 +63,7 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
       window.__geofsExtDiag.push(entry);
       if (window.__geofsExtDiag.length > 100) window.__geofsExtDiag.shift();
       console.info(`[GeoFS-EXT][DIAG]${level === 'error' ? '[ERROR]' : ''} ${code}`, payload ?? '');
-      window.postMessage({ type: 'GEOFS_EXT_DIAG', entry }, '*');
+      postToPage({ type: 'GEOFS_EXT_DIAG', entry });
     };
 
     try {
@@ -123,7 +131,7 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
         getSettings: () => settings,
         updateSettings: (patch) => {
           settings = mergePatch(patch);
-          window.postMessage({ type: 'GEOFS_EXT_SETTINGS_PATCH', patch }, '*');
+          postToPage({ type: 'GEOFS_EXT_SETTINGS_PATCH', patch });
           applyGlobalVisuals(settings);
           void manager.applySettings(settings);
         }
@@ -196,30 +204,27 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
         aglFeet: number;
         mach: number;
       }) => {
-        window.postMessage(
-          {
-            type: 'GEOFS_EXT_LIVE_TELEMETRY',
-            telemetry: {
-              simMajor: telemetry.simMajor,
-              aircraftProfile: telemetry.aircraft,
-              kias: Math.round(telemetry.kias),
-              altitude: Math.round(telemetry.altitude),
-              vs: Math.round(telemetry.vs),
-              agl: Math.round(telemetry.aglFeet),
-              mach: Number(telemetry.mach.toFixed(2)),
-              fuelPct: Number(liveState.fuelPct.toFixed(1)),
-              burnKgHr: Math.round(liveState.burnKgHr),
-              activeFailures: Array.from(liveState.activeFailures),
-              opSyncActive: liveState.opSyncActive,
-              sasActive: liveState.sasActive || Boolean(settings.opStability),
-              checklistPhase: liveState.checklistPhase,
-              checklistPending: liveState.checklistPending,
-              apPp: liveState.apPp,
-              radar: cachedRadar
-            }
-          },
-          '*'
-        );
+        postToPage({
+          type: 'GEOFS_EXT_LIVE_TELEMETRY',
+          telemetry: {
+            simMajor: telemetry.simMajor,
+            aircraftProfile: telemetry.aircraft,
+            kias: Math.round(telemetry.kias),
+            altitude: Math.round(telemetry.altitude),
+            vs: Math.round(telemetry.vs),
+            agl: Math.round(telemetry.aglFeet),
+            mach: Number(telemetry.mach.toFixed(2)),
+            fuelPct: Number(liveState.fuelPct.toFixed(1)),
+            burnKgHr: Math.round(liveState.burnKgHr),
+            activeFailures: Array.from(liveState.activeFailures),
+            opSyncActive: liveState.opSyncActive,
+            sasActive: liveState.sasActive || Boolean(settings.opStability),
+            checklistPhase: liveState.checklistPhase,
+            checklistPending: liveState.checklistPending,
+            apPp: liveState.apPp,
+            radar: cachedRadar
+          }
+        });
       };
 
       subscribe<unknown>('autopilot-pp:state', (snapshot) => {
@@ -301,10 +306,10 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
         },
         { once: true }
       );
-      window.postMessage({ type: 'GEOFS_EXT_REQUEST_SETTINGS' }, '*');
+      postToPage({ type: 'GEOFS_EXT_REQUEST_SETTINGS' });
       setTimeout(() => {
         if (!mountReported) {
-          window.postMessage({ type: 'GEOFS_EXT_REQUEST_SETTINGS' }, '*');
+          postToPage({ type: 'GEOFS_EXT_REQUEST_SETTINGS' });
         }
       }, 1000);
     } catch (err) {
