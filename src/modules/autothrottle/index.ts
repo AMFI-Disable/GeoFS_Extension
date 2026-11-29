@@ -249,7 +249,6 @@ export class AutothrottleModule implements IModule {
   }
 
   public update(telemetry: FlightTelemetry): void {
-    this.attachToAutopilotBar();
     if (!this.engaged || !this.ctx) return;
     const sim = window.geofs;
     const instance = sim?.aircraft?.instance;

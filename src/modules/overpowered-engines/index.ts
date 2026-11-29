@@ -341,7 +341,6 @@ export class OverpoweredEnginesModule implements IModule {
   }
 
   public update(telemetry: FlightTelemetry): void {
-    this.attachToAutopilotBar();
     const aircraft = window.geofs?.aircraft?.instance;
     const settings = this.ctx?.getSettings();
     if (aircraft !== this.aircraft) {

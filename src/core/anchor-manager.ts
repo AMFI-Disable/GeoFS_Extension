@@ -40,10 +40,13 @@ export class AnchorManager {
   private currentTheme: 'dark' | 'light' = 'dark';
   private currentPreset: CalibratorPreset = 'auto';
   private mountedControls = new Map<string, HTMLElement>();
+  private mountedZones = new Map<string, AnchorZone>();
   private syncedAutopilotPads = new Map<HTMLElement, { wrapper?: HTMLElement; sig: string; lastCheckMs: number }>();
   private dragCleanups = new Set<() => void>();
   private trackedElements = new Set<HTMLElement>();
   private resizeObserver: ResizeObserver | null = null;
+  private bodyObserver: MutationObserver | null = null;
+  private reconcileTimer: ReturnType<typeof setTimeout> | undefined;
   private resizeListener: (() => void) | null = null;
   private hudMinimized = false;
   private hudHidden = false;
@@ -86,11 +89,13 @@ export class AnchorManager {
     const host = this.resolveZoneHost(zone);
     host.appendChild(el);
     this.mountedControls.set(id, el);
+    this.mountedZones.set(id, zone);
     return () => this.unmountControl(id);
   }
 
   public unmountControl(id: string): void {
     const existing = this.mountedControls.get(id);
+    this.mountedZones.delete(id);
     if (existing) {
       this.syncedAutopilotPads.delete(existing);
       for (const [pad, meta] of this.syncedAutopilotPads) {
@@ -100,6 +105,27 @@ export class AnchorManager {
       }
       existing.remove();
       this.mountedControls.delete(id);
+    }
+  }
+
+  public reconcileAutopilotBar(): void {
+    if (typeof document === 'undefined') return;
+    const host = document.querySelector('.geofs-autopilot-bar') as HTMLElement | null;
+    if (host) {
+      for (const [id, zone] of this.mountedZones) {
+        if (zone !== 'autopilot') continue;
+        const el = this.mountedControls.get(id);
+        if (el && el.parentElement !== host) {
+          host.appendChild(el);
+        }
+      }
+    }
+    for (const [pad, meta] of Array.from(this.syncedAutopilotPads.entries())) {
+      if (!pad.isConnected) {
+        this.syncedAutopilotPads.delete(pad);
+        continue;
+      }
+      this.syncAutopilotPad(pad, meta.wrapper, true);
     }
   }
 
@@ -536,6 +562,16 @@ export class AnchorManager {
           this.clampElementToViewport(entry.target as HTMLElement);
         }
       });
+    }
+    if (!this.bodyObserver && typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.body) {
+      this.bodyObserver = new MutationObserver(() => {
+        if (this.reconcileTimer !== undefined) return;
+        this.reconcileTimer = setTimeout(() => {
+          this.reconcileTimer = undefined;
+          this.reconcileAutopilotBar();
+        }, 50);
+      });
+      this.bodyObserver.observe(document.body, { childList: true, subtree: false });
     }
     if (!this.resizeListener) {
       this.resizeListener = () => {
@@ -1076,9 +1112,14 @@ export class AnchorManager {
   }
 
   public destroy(): void {
+    clearTimeout(this.reconcileTimer);
+    this.reconcileTimer = undefined;
+    this.bodyObserver?.disconnect();
+    this.bodyObserver = null;
     for (const cleanup of Array.from(this.dragCleanups)) cleanup();
     for (const el of this.mountedControls.values()) el.remove();
     this.mountedControls.clear();
+    this.mountedZones.clear();
     this.syncedAutopilotPads.clear();
     this.trackedElements.clear();
     this.resizeObserver?.disconnect();

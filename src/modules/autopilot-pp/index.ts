@@ -180,9 +180,6 @@ export class AutopilotPlusModule implements IModule {
 
   public update(telemetry: FlightTelemetry): void {
     this.lastTelemetry = telemetry;
-    if (this.padEl && this.barEl) {
-      this.ctx?.anchors.syncAutopilotPad(this.padEl, this.barEl);
-    }
 
     const acId = telemetry.aircraft?.id ?? null;
     if (this.lastAircraftId !== null && acId !== null && acId !== this.lastAircraftId) {

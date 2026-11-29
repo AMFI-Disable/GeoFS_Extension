@@ -231,4 +231,46 @@ describe('Integration Hardening — Phase 1', () => {
       g.KeyboardEvent = prevKeyboardEvent;
     }
   });
+
+  it('reconciles autopilot-zone controls into .geofs-autopilot-bar without per-frame polling', () => {
+    const g = globalThis as unknown as { document?: unknown };
+    const prevDocument = g.document;
+
+    const fallbackZone = { id: 'geofs-ext-zone-autopilot', children: [] as unknown[], appendChild(el: unknown) { this.children.push(el); (el as { parentElement: unknown }).parentElement = this; }, remove() {} };
+    const apBar = {
+      className: 'geofs-autopilot-bar',
+      children: [] as unknown[],
+      appendChild(el: unknown) {
+        this.children.push(el);
+        (el as { parentElement: unknown }).parentElement = this;
+      },
+      querySelector: () => null
+    };
+    let barPresent = false;
+    const ctrlEl = { dataset: {} as Record<string, string>, parentElement: null as unknown, isConnected: true, remove() {} };
+
+    g.document = {
+      documentElement: { setAttribute() {}, style: { setProperty() {} } },
+      head: { appendChild() {} },
+      body: { appendChild() {} },
+      getElementById: (id: string) => (id === 'geofs-ext-zone-autopilot' ? fallbackZone : null),
+      createElement: () => ({ id: '', className: '', style: {}, setAttribute() {}, appendChild() {}, querySelector: () => null }),
+      querySelector: (sel: string) => (sel === '.geofs-autopilot-bar' && barPresent ? apBar : null)
+    };
+
+    try {
+      const anchors = new AnchorManager();
+      anchors.mountControl('test-ap-ctrl', 'autopilot', ctrlEl as unknown as HTMLElement);
+      expect(ctrlEl.parentElement).toBe(fallbackZone);
+
+      // Simulate GeoFS lazily creating .geofs-autopilot-bar
+      barPresent = true;
+      anchors.reconcileAutopilotBar();
+      expect(ctrlEl.parentElement).toBe(apBar);
+      expect(apBar.children).toContain(ctrlEl);
+      anchors.destroy();
+    } finally {
+      g.document = prevDocument;
+    }
+  });
 });
