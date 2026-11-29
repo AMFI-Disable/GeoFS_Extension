@@ -9,7 +9,14 @@
 
 ### Fixed
 
+- Overhauled **AP++** (`src/modules/autopilot-pp/`) to own all flight control axes directly via closed-loop PIDs with bumpless integrator seeding, airspeed gain scheduling, and category-aware aircraft limits (`controller.ts`), eliminating native `geofs.autopilot` conflicts that broke `SPD` throttle control and stalled `HDG` changes.
+- Fixed `SimAdapter.setThrottle` to always synchronize `controls.throttle`, `rawThrottle`, `manipulatorSetters.setThrottle`, and multi-engine throttle channels, and added `SimAdapter.setFlightControls` and `SimAdapter.getNativeFlightPlan`.
 - Applied small manual fuel changes to the simulator rigid body immediately. Verified the 100% to 10% change and restoration on a parked Piper Cub in live GeoFS V4.
+
+### Added
+
+- Implemented full **NAV** lateral navigation mode in **AP++** (`src/modules/autopilot-pp/index.ts`, `math.ts`, `src/sidepanel/ap-pp-panel.tsx`) supporting SimBrief OFP routes and native `geofs.flightPlan` import (`Sync GeoFS`), cross-track error (XTE) steering, wind correction angle (WCA), turn anticipation, automatic waypoint sequencing, and `VNAV` altitude steps.
+- Added closed-loop flight-dynamics tests in [`tests/autopilot-pp.test.ts`](tests/autopilot-pp.test.ts) covering `SPD` (KIAS/Mach), `HDG`, `NAV`, `ALT`, `V/S` capture, and GA envelope limits across GeoFS V3.9 and V4.0.
 
 ### Documentation
 
