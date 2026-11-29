@@ -55,6 +55,12 @@ export class SimAdapter {
   private lastDefinition: GeoFSAircraftInstance['definition'];
   private cachedProfile: AircraftProfile | null = null;
   private overrides: Record<string, AircraftOverride> = {};
+  private throttleSuppressionOwners = new Set<string>();
+  private savedThrottleAxisProcess: {
+    setter: { process?: (...args: unknown[]) => unknown };
+    original: (...args: unknown[]) => unknown;
+    suppressed: () => void;
+  } | null = null;
 
   public setAircraftOverrides(overrides: Record<string, AircraftOverride> | undefined): void {
     this.overrides = overrides ?? {};
@@ -221,6 +227,36 @@ export class SimAdapter {
     if (clamped > 0.02 && c.reversers) {
       c.reversers = false;
     }
+  }
+
+  public acquireThrottleAxisSuppression(ownerId: string): () => void {
+    this.throttleSuppressionOwners.add(ownerId);
+    if (!this.savedThrottleAxisProcess) {
+      const setter = window.controls?.axisSetters?.throttle;
+      const original = setter?.process;
+      if (setter && original) {
+        const suppressed = () => {};
+        setter.process = suppressed;
+        this.savedThrottleAxisProcess = { setter, original, suppressed };
+      }
+    }
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.throttleSuppressionOwners.delete(ownerId);
+      if (this.throttleSuppressionOwners.size === 0 && this.savedThrottleAxisProcess) {
+        const { setter, original, suppressed } = this.savedThrottleAxisProcess;
+        if (setter.process === suppressed) {
+          setter.process = original;
+        }
+        this.savedThrottleAxisProcess = null;
+      }
+    };
+  }
+
+  public getThrottleSuppressionCount(): number {
+    return this.throttleSuppressionOwners.size;
   }
 
   public setFlightControls(cmd: { roll?: number; pitch?: number; yaw?: number }): void {

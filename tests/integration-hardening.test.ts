@@ -4,6 +4,7 @@ import { AudioEngine } from '../src/core/audio-engine';
 import { KeybindManager } from '../src/core/keybind-manager';
 import { ModuleManager } from '../src/core/module-manager';
 import { SimAdapter } from '../src/core/sim-adapter';
+import { installAircraftSounds } from '../src/modules/realism-pack/aircraft-sounds';
 import type { FlightTelemetry, IModule } from '../src/types/module';
 import { DEFAULT_SETTINGS } from '../src/types/settings';
 
@@ -118,5 +119,48 @@ describe('Integration Hardening — Phase 1', () => {
     const callsAtTrip = updateCalls;
     manager.dispatchTelemetry(makeTelemetry({ timestamp: 1400 }));
     expect(updateCalls).toBe(callsAtTrip);
+  });
+
+  it('ref-counts throttle axis suppression across owners and avoids monkey-patching geofs.autopilot.turnOff', () => {
+    const sim = new SimAdapter();
+    const originalAxis = vi.fn();
+    const originalTurnOff = vi.fn();
+    const g = globalThis as unknown as { window?: Record<string, unknown> };
+    const prevWindow = g.window;
+
+    const throttleSetter = { process: originalAxis };
+    g.window = {
+      controls: { axisSetters: { throttle: throttleSetter } },
+      audio: { sounds: {} },
+      geofs: {
+        autopilot: { on: false, turnOff: originalTurnOff },
+        aircraft: { instance: { id: '4' } }
+      }
+    };
+
+    const releaseAt = sim.acquireThrottleAxisSuppression('autothrottle');
+    expect(sim.getThrottleSuppressionCount()).toBe(1);
+    expect(throttleSetter.process).not.toBe(originalAxis);
+
+    const releaseAp = sim.acquireThrottleAxisSuppression('autopilot-pp');
+    expect(sim.getThrottleSuppressionCount()).toBe(2);
+
+    // Releasing first owner keeps suppression active
+    releaseAt();
+    releaseAt(); // idempotent
+    expect(sim.getThrottleSuppressionCount()).toBe(1);
+    expect(throttleSetter.process).not.toBe(originalAxis);
+
+    // Releasing second owner restores true original axis function
+    releaseAp();
+    expect(sim.getThrottleSuppressionCount()).toBe(0);
+    expect(throttleSetter.process).toBe(originalAxis);
+
+    // 737 sound expansion must NOT monkey-patch geofs.autopilot.turnOff
+    const soundsHandle = installAircraftSounds({ id: '4' });
+    expect((g.window.geofs as { autopilot: { turnOff: unknown } }).autopilot.turnOff).toBe(originalTurnOff);
+    soundsHandle?.restore();
+
+    g.window = prevWindow;
   });
 });

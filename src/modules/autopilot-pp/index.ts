@@ -548,14 +548,7 @@ export class AutopilotPlusModule implements IModule {
 
   private suppressThrottleAxis(): void {
     if (this.restoreThrottleAxis) return;
-    const setter = window.controls?.axisSetters?.throttle;
-    const original = setter?.process;
-    if (!setter || !original) return;
-    const suppressed = () => {};
-    setter.process = suppressed;
-    this.restoreThrottleAxis = () => {
-      if (setter.process === suppressed) setter.process = original;
-    };
+    this.restoreThrottleAxis = this.ctx?.sim.acquireThrottleAxisSuppression(this.id);
   }
 
   private seedThrottleFromTelemetry(t: FlightTelemetry): void {

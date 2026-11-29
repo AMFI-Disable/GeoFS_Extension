@@ -185,14 +185,8 @@ export class AutothrottleModule implements IModule {
   }
 
   private suppressThrottleAxis(): void {
-    const setter = window.controls?.axisSetters?.throttle;
-    const original = setter?.process;
-    if (!setter || !original) return;
-    const suppressed = () => {};
-    setter.process = suppressed;
-    this.restoreThrottleAxis = () => {
-      if (setter.process === suppressed) setter.process = original;
-    };
+    if (this.restoreThrottleAxis) return;
+    this.restoreThrottleAxis = this.ctx?.sim.acquireThrottleAxisSuppression(this.id);
   }
 
   public toggle(): void {

@@ -151,25 +151,12 @@ export function installAircraftSounds(aircraft: GeoFSAircraftInstance): Aircraft
     install({ id: key, file: file.startsWith('https://') ? file : SOUND_BASE + file, effects: { play: { value: key } } });
   }
 
-  let restoreApTurnOff: (() => void) | undefined;
   let apAudio: HTMLAudioElement | undefined;
-  if (is737 && window.geofs?.autopilot?.turnOff) {
-    const ap = window.geofs.autopilot;
-    const origTurnOff = ap.turnOff;
+  let wasAutopilotOn = Boolean(window.geofs?.autopilot?.on);
+  if (is737 && typeof Audio === 'function') {
     apAudio = new Audio(AP_DISCONNECT_737_URL);
     apAudio.preload = 'none';
     apAudio.addEventListener('error', () => { apAudio = undefined; }, { once: true });
-    ap.turnOff = () => {
-      origTurnOff?.call(ap);
-      if (audio.on !== false && !window.geofs?.isPaused?.()) {
-        void apAudio?.play().catch(() => {});
-      }
-    };
-    restoreApTurnOff = () => {
-      if (window.geofs?.autopilot) window.geofs.autopilot.turnOff = origTurnOff;
-      apAudio?.pause();
-      apAudio = undefined;
-    };
   }
 
   const originalValues = new Map<GeoFSAnimationValues, Map<string, unknown>>();
@@ -260,6 +247,11 @@ export function installAircraftSounds(aircraft: GeoFSAircraftInstance): Aircraft
     }
 
     if (is737) {
+      if (wasAutopilotOn && !telemetry.autopilotOn && audio.on !== false && !telemetry.paused) {
+        void apAudio?.play().catch(() => {});
+      }
+      wasAutopilotOn = telemetry.autopilotOn;
+
       const rpm = typeof values.rpm === 'number' ? values.rpm : 0;
       set('reverse', Boolean(values.reverser) || rpm < 0);
       set('overspeed', telemetry.kias > 340 || telemetry.mach > 0.82);
@@ -275,7 +267,8 @@ export function installAircraftSounds(aircraft: GeoFSAircraftInstance): Aircraft
   };
 
   const restore = () => {
-    restoreApTurnOff?.();
+    apAudio?.pause();
+    apAudio = undefined;
     for (const [values, saved] of originalValues) {
       for (const [key, original] of saved) {
         if (original === undefined) delete values[key];
