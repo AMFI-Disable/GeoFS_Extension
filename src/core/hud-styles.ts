@@ -52,7 +52,7 @@ export const HUD_STYLES = `
         font-family: Helvetica, Arial, sans-serif;
         font-size: 12px;
         padding: 8px;
-        z-index: 2147483000;
+        z-index: 10000;
         display: flex;
         flex-direction: column;
         gap: 0;
@@ -310,7 +310,7 @@ export const HUD_STYLES = `
         font-family: Helvetica, Arial, sans-serif;
         font-size: 12px;
         padding: 8px;
-        z-index: 2147483002;
+        z-index: 10005;
         display: flex;
         flex-direction: column;
         gap: 6px;
@@ -427,7 +427,7 @@ export const HUD_STYLES = `
         white-space: nowrap;
         pointer-events: none;
         box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
-        z-index: 2147483050;
+        z-index: 10600;
       }
       [data-hud-tip][data-tip-v="above"]:hover::after,
       [data-hud-tip][data-tip-v="above"]:focus-visible::after {
@@ -461,7 +461,7 @@ export const HUD_STYLES = `
         border: 1px solid var(--geofs-ext-border);
         border-left: none;
         border-radius: 0 7px 7px 0;
-        z-index: 2147483001;
+        z-index: 10002;
         align-items: center;
         justify-content: center;
         cursor: grab;
@@ -482,7 +482,7 @@ export const HUD_STYLES = `
       }
       .geofs-ext-zone {
         position: fixed;
-        z-index: 2147483000;
+        z-index: 10000;
         display: flex;
         gap: 6px;
         transform: scale(var(--geofs-ext-scale));
@@ -527,7 +527,7 @@ export const HUD_STYLES = `
         bottom: 20px;
         right: 20px;
         width: min(320px, calc(100vw - 40px));
-        z-index: 2147483647;
+        z-index: 10600;
         display: flex;
         flex-direction: column;
         align-items: flex-end;

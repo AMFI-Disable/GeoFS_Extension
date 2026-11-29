@@ -91,6 +91,9 @@ export class AutothrottleModule implements IModule {
 
     this.unmounts.push(context.anchors.mountControl('autothrottle-pad', 'autopilot', bar));
     this.attachToAutopilotBar();
+    if (context.getSettings().modules['autopilot-pp']) {
+      bar.hidden = true;
+    }
     this.upgradeTooltips();
     this.renderControls();
 
@@ -486,6 +489,12 @@ export class AutothrottleModule implements IModule {
 
   public onSettingsChange(settings: ExtensionSettings): void {
     this.ctx?.keybinds.updateCombo('autothrottle-toggle', settings.keybindings.toggleAutothrottle);
+    if (settings.modules['autopilot-pp']) {
+      if (this.engaged) this.stop();
+      if (this.bar) this.bar.hidden = true;
+    } else if (this.bar) {
+      this.bar.hidden = false;
+    }
     if (settings.opSyncPolicy !== 'ask') {
       this.dismissOpPrompt();
       this.sessionOpSyncChoice = null;

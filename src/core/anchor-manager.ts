@@ -50,12 +50,12 @@ export class AnchorManager {
   private resizeListener: (() => void) | null = null;
   private hudMinimized = false;
   private hudHidden = false;
-  private nextZIndex = 2147483006;
+  private nextZIndex = 10010;
 
   public bringToFront(el: HTMLElement | null | undefined): void {
     if (!el) return;
-    if (this.nextZIndex >= 2147483500) {
-      this.nextZIndex = 2147483010;
+    if (this.nextZIndex >= 10500) {
+      this.nextZIndex = 10010;
     }
     el.style.zIndex = String(this.nextZIndex++);
   }

@@ -59,7 +59,7 @@ export class ShortcutOverlay {
         'top:50%',
         'left:50%',
         'transform:translate(-50%,-50%)',
-        'z-index:2147483640',
+        'z-index:10600',
         'width:320px',
         'max-width:92vw',
         'background:rgba(15,23,42,0.94)',
