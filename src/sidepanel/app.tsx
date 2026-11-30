@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { resolveEffectiveOs } from '../core/keyboard-translator';
 import { detectDisplayProfile } from '../shared/display-calibrator';
-import { KeystrokeEditor } from '../shared/keystroke-editor';
+import { KeyboardWorkspace } from '../shared/keyboard-workspace';
 import {
   focusGeoFSTab,
   getOpenGeoFSTabs,
@@ -342,14 +342,15 @@ export function App() {
 
       {panelTab === 'keys' && (
         <div class="panel-card">
-          <div class="section-heading">Keystroke Translator ({effectiveOs.toUpperCase()})</div>
-          <KeystrokeEditor
+          <div class="section-heading">Keyboard Translator ({effectiveOs.toUpperCase()})</div>
+          <KeyboardWorkspace
             enabled={settings.simKeyTranslatorEnabled}
             osProfile={settings.keyboardOsProfile}
             effectiveOs={effectiveOs}
             macKeyboardType={settings.macKeyboardType}
             simKeyRemaps={settings.simKeyRemaps}
             extensionKeybindings={settings.keybindings}
+            lastTranslation={live?.lastTranslation}
             onToggleEnabled={(enabled) => patchExt({ simKeyTranslatorEnabled: enabled })}
             onChangeRemaps={(nextRemaps) => patchExt({ simKeyRemaps: nextRemaps })}
             onChangeMacKeyboardType={(macKeyboardType) => patchExt({ macKeyboardType })}

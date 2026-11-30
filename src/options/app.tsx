@@ -14,7 +14,7 @@ import { getMandatoryProcedures } from '../modules/checklist-system/procedures';
 import { AircraftEditor } from '../shared/aircraft-editor';
 import { detectDisplayProfile } from '../shared/display-calibrator';
 import { HelpLabel, SETTING_TIPS } from '../shared/help-tip';
-import { KeystrokeEditor } from '../shared/keystroke-editor';
+import { KeyboardWorkspace } from '../shared/keyboard-workspace';
 import {
   MODULE_CATEGORY_META,
   MODULE_META,
@@ -90,7 +90,7 @@ function catalogSpecToProfile(spec: StaticAircraftSpec & { id: string }): Aircra
 }
 
 export function App() {
-  const [tab, setTab] = useState<'extension' | 'script' | 'catalog' | 'logbook'>('extension');
+  const [tab, setTab] = useState<'extension' | 'keyboard' | 'script' | 'catalog' | 'logbook'>('extension');
   const [settings, setSettings] = useState<ExtensionSettings>(DEFAULT_SETTINGS);
   const [logbook, setLogbook] = useState<LandingRecord[]>([]);
   const [live, setLive] = useState<LiveTelemetrySummary | null>(null);
@@ -367,14 +367,17 @@ export function App() {
         <button type="button" class={`tab-btn ${tab === 'extension' ? 'active' : ''}`} onClick={() => setTab('extension')}>
           1. Extension Settings
         </button>
+        <button type="button" class={`tab-btn ${tab === 'keyboard' ? 'active' : ''}`} onClick={() => setTab('keyboard')}>
+          2. Keyboard Translator
+        </button>
         <button type="button" class={`tab-btn ${tab === 'script' ? 'active' : ''}`} onClick={() => setTab('script')}>
-          2. Script Parameters
+          3. Script Parameters
         </button>
         <button type="button" class={`tab-btn ${tab === 'catalog' ? 'active' : ''}`} onClick={() => setTab('catalog')}>
-          3. Aircraft Catalog &amp; Checklists ({catalog.length})
+          4. Aircraft Catalog &amp; Checklists ({catalog.length})
         </button>
         <button type="button" class={`tab-btn ${tab === 'logbook' ? 'active' : ''}`} onClick={() => setTab('logbook')}>
-          4. Logbook &amp; Verification ({logbook.length})
+          5. Logbook &amp; Verification ({logbook.length})
         </button>
       </div>
 
@@ -582,20 +585,6 @@ export function App() {
               })}
             </div>
 
-            <div class="panel-card panel-span-full">
-              <div class="section-heading">Keystroke Translator &amp; Default Flight Preset</div>
-              <KeystrokeEditor
-                enabled={settings.simKeyTranslatorEnabled}
-                osProfile={settings.keyboardOsProfile}
-                effectiveOs={effectiveOs}
-                macKeyboardType={settings.macKeyboardType}
-                simKeyRemaps={settings.simKeyRemaps}
-                extensionKeybindings={settings.keybindings}
-                onToggleEnabled={(enabled) => patchExt({ simKeyTranslatorEnabled: enabled })}
-                onChangeRemaps={(nextRemaps) => patchExt({ simKeyRemaps: nextRemaps })}
-              />
-            </div>
-
             <div class="panel-card">
               <div class="section-heading">Satellite Map Imagery</div>
               <div class="field-row">
@@ -681,6 +670,24 @@ export function App() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {tab === 'keyboard' && (
+        <div class="panel-card">
+          <div class="section-heading">Dedicated GeoFS V4.0 Keyboard Translator</div>
+          <KeyboardWorkspace
+            enabled={settings.simKeyTranslatorEnabled}
+            osProfile={settings.keyboardOsProfile}
+            effectiveOs={effectiveOs}
+            macKeyboardType={settings.macKeyboardType}
+            simKeyRemaps={settings.simKeyRemaps}
+            extensionKeybindings={settings.keybindings}
+            lastTranslation={live?.lastTranslation}
+            onToggleEnabled={(enabled) => patchExt({ simKeyTranslatorEnabled: enabled })}
+            onChangeRemaps={(nextRemaps) => patchExt({ simKeyRemaps: nextRemaps })}
+            onChangeMacKeyboardType={(macKeyboardType) => patchExt({ macKeyboardType })}
+          />
         </div>
       )}
 

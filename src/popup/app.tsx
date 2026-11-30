@@ -118,6 +118,28 @@ export function App() {
         <div class="header-actions">
           <button
             type="button"
+            class="icon-btn"
+            title="Open Keyboard Translator"
+            aria-label="Open Keyboard Translator"
+            onClick={() => {
+              const rel = 'sidepanel/index.html?tab=keys&mode=tab';
+              if (typeof chrome !== 'undefined' && chrome.tabs?.create && chrome.runtime?.getURL) {
+                chrome.tabs.create({ url: chrome.runtime.getURL(rel) });
+              } else {
+                window.open(rel, '_blank', 'noopener');
+              }
+            }}
+          >
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+              <rect x="1.5" y="3.5" width="13" height="9" rx="1.5" />
+              <line x1="4" y1="6.5" x2="5.5" y2="6.5" />
+              <line x1="7.2" y1="6.5" x2="8.8" y2="6.5" />
+              <line x1="10.5" y1="6.5" x2="12" y2="6.5" />
+              <line x1="4.5" y1="9.5" x2="11.5" y2="9.5" />
+            </svg>
+          </button>
+          <button
+            type="button"
             class="icon-btn icon-btn--accent"
             title="Open Side Panel"
             aria-label="Open Side Panel"

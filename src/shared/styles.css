@@ -1196,4 +1196,55 @@ html[data-display-preset="ultrawide"][data-surface="options"] .surface-shell {
   color: var(--status-active-fg);
 }
 
+/* Dedicated Keyboard Translator Workspace */
+.keyboard-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.keyboard-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.keyboard-rail-btn {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media (min-width: 960px) {
+  .keyboard-workspace {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+
+  .keyboard-rail {
+    flex-direction: column;
+    position: sticky;
+    top: 56px;
+  }
+
+  .keyboard-rail-btn {
+    width: 100%;
+    padding: 7px 10px;
+  }
+}
+
+.key-fired-badge {
+  animation: keyFiredPulse 0.35s ease-out;
+}
+
+@keyframes keyFiredPulse {
+  0% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 
