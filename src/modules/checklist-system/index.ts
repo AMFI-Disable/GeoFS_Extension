@@ -269,6 +269,20 @@ export class ChecklistSystemModule implements IModule {
     const combo = context.getSettings().keybindings.toggleChecklist;
     this.unmounts.push(context.keybinds.register('checklist-cycle', combo, cyclePhase));
 
+    if (typeof context.onEvent === 'function') {
+      this.unmounts.push(
+        context.onEvent<{ type?: string }>('sim:action', (action) => {
+          if (action?.type === 'toggleChecklist') {
+            cyclePhase();
+          } else if (action?.type === 'openEmergencyQrh' && this.emergencies.size > 0) {
+            this.activePhase = 4;
+            this.lastRender = '';
+            context.anchors.openHudTab('checks');
+          }
+        })
+      );
+    }
+
     this.unmounts.push(
       context.onEvent<{ type: string; procedure?: ChecklistProcedure; recoverable?: boolean }>(
         'failure:triggered',

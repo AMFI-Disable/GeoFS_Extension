@@ -12,6 +12,7 @@ import {
   requestActiveTabTelemetry,
   saveExtensionPatch,
   saveScriptPatch,
+  sendSimAction,
   subscribeSettings,
   type DiagEntry,
   type GeoFSTabInfo,
@@ -225,6 +226,49 @@ export function App() {
 
       <TelemetryStrip live={live} opStability={settings.opStability} opSyncPolicy={settings.opSyncPolicy} />
 
+      <div class="chip-group" aria-label="Cockpit Quick Actions">
+        <button
+          type="button"
+          class="chip-btn"
+          title={`Open / Advance Checklist (${settings.keybindings.toggleChecklist})`}
+          onClick={() => void sendSimAction({ type: 'toggleChecklist' }, activeTab?.id)}
+        >
+          Checklist
+        </button>
+        <button
+          type="button"
+          class="chip-btn"
+          title="Toggle Pre-Flight Walkaround (Alt+W)"
+          onClick={() => void sendSimAction({ type: 'toggleWalkaround' }, activeTab?.id)}
+        >
+          Walkaround
+        </button>
+        <button
+          type="button"
+          class="chip-btn"
+          title={`Toggle Slew Mode (${settings.keybindings.toggleSlewMode})`}
+          onClick={() => void sendSimAction({ type: 'toggleSlew' }, activeTab?.id)}
+        >
+          Slew
+        </button>
+        <button
+          type="button"
+          class="chip-btn"
+          title={`Toggle Landing & Taxi Lights (${settings.keybindings.toggleLandingLights})`}
+          onClick={() => void sendSimAction({ type: 'toggleLights' }, activeTab?.id)}
+        >
+          Lights
+        </button>
+        <button
+          type="button"
+          class="chip-btn"
+          title="Toggle Shortcut Cheatsheet (?)"
+          onClick={() => void sendSimAction({ type: 'toggleCheatsheet' }, activeTab?.id)}
+        >
+          Shortcuts
+        </button>
+      </div>
+
       <div class="tabs sidepanel-tab-bar">
         {SIDE_PANEL_TABS.map((t) => (
           <button
@@ -299,6 +343,7 @@ export function App() {
             extensionKeybindings={settings.keybindings}
             onToggleEnabled={(enabled) => patchExt({ simKeyTranslatorEnabled: enabled })}
             onChangeRemaps={(nextRemaps) => patchExt({ simKeyRemaps: nextRemaps })}
+            onChangeMacKeyboardType={(macKeyboardType) => patchExt({ macKeyboardType })}
           />
         </div>
       )}
@@ -306,9 +351,7 @@ export function App() {
       {panelTab === 'diag' && (
         <DiagPanel
           settings={settings}
-          effectiveOs={effectiveOs}
           diags={diags}
-          onPatchExt={patchExt}
           onPatchScript={patchScript}
           onClearDiags={() => setDiags([])}
         />

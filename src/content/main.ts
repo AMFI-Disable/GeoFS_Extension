@@ -277,7 +277,12 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
           settings?: ExtensionSettings;
           audioBase?: string;
           assetBase?: string;
+          action?: unknown;
         };
+        if (msg.type === 'GEOFS_EXT_SIM_ACTION' && msg.action) {
+          manager.emit('sim:action', msg.action);
+          return;
+        }
         if (msg.type === 'GEOFS_EXT_SETTINGS' && msg.settings) {
           if (typeof msg.audioBase === 'string' && /^chrome-extension:\/\/[a-p]{32}\/audio\/$/.test(msg.audioBase)) {
             audioBase = msg.audioBase;

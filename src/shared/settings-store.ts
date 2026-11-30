@@ -454,6 +454,34 @@ export async function sendApPpCommand(command: ApPpCommand, preferredTabId?: num
   return false;
 }
 
+export type SimActionCommand =
+  | { type: 'toggleWalkaround' }
+  | { type: 'toggleSlew' }
+  | { type: 'toggleChecklist' }
+  | { type: 'toggleLights' }
+  | { type: 'toggleCheatsheet' }
+  | { type: 'refuelFull' }
+  | { type: 'setFuelKg'; kg: number }
+  | { type: 'openEmergencyQrh' };
+
+export async function sendSimAction(action: SimActionCommand, preferredTabId?: number): Promise<boolean> {
+  const tabIds = await getCandidateGeoFSTabIds();
+  if (preferredTabId !== undefined) {
+    const idx = tabIds.indexOf(preferredTabId);
+    if (idx > 0) tabIds.splice(idx, 1);
+    if (idx !== 0) tabIds.unshift(preferredTabId);
+  }
+  if (!tabIds.length || !chrome.tabs) return false;
+  for (const tabId of tabIds) {
+    const resp = await sendTabMessageSafe<{ ok?: boolean }>(tabId, {
+      type: 'GEOFS_EXT_SIM_ACTION',
+      action
+    });
+    if (resp?.ok) return true;
+  }
+  return false;
+}
+
 export async function openSidePanelFromAction(): Promise<boolean> {
   const sidePanelApi = (chrome as unknown as {
     sidePanel?: { open?: (opts: { windowId?: number }) => Promise<void> };

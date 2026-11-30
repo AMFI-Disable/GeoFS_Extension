@@ -179,6 +179,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   } else if (msg?.type === 'GEOFS_EXT_AP_PP_COMMAND' && msg.command) {
     postToPage({ type: 'GEOFS_EXT_AP_PP_COMMAND', command: msg.command });
     sendResponse({ ok: true });
+  } else if (msg?.type === 'GEOFS_EXT_SIM_ACTION' && msg.action) {
+    postToPage({ type: 'GEOFS_EXT_SIM_ACTION', action: msg.action });
+    sendResponse({ ok: true });
   } else if (msg?.type === 'GEOFS_EXT_PING') {
     sendResponse({ ok: true });
   }

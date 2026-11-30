@@ -34,6 +34,7 @@ interface KeystrokeEditorProps {
   extensionKeybindings: KeybindConfig;
   onToggleEnabled: (enabled: boolean) => void;
   onChangeRemaps: (nextRemaps: Record<string, string>) => void;
+  onChangeMacKeyboardType?: (type: MacKeyboardType) => void;
 }
 
 export function KeystrokeEditor({
@@ -44,7 +45,8 @@ export function KeystrokeEditor({
   simKeyRemaps,
   extensionKeybindings,
   onToggleEnabled,
-  onChangeRemaps
+  onChangeRemaps,
+  onChangeMacKeyboardType
 }: KeystrokeEditorProps) {
   const [category, setCategory] = useState<'All' | SimTargetCategory>('All');
   const [recordingFor, setRecordingFor] = useState<string | null>(null); // row source OR '__new__'
@@ -182,17 +184,37 @@ export function KeystrokeEditor({
           </span>
         </div>
 
-        <button
-          type="button"
-          class="btn-sm"
-          disabled={!hasCustomizations}
-          onClick={() => {
-            onChangeRemaps({});
-            setConflictNotice(null);
-          }}
-        >
-          Reset All to Defaults
-        </button>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          {effectiveOs === 'mac' && onChangeMacKeyboardType && (
+            <div class="chip-group">
+              <button
+                type="button"
+                class={`chip-btn ${macKeyboardType !== 'magic' ? 'active' : ''}`}
+                onClick={() => onChangeMacKeyboardType('macbook')}
+              >
+                MacBook
+              </button>
+              <button
+                type="button"
+                class={`chip-btn ${macKeyboardType === 'magic' ? 'active' : ''}`}
+                onClick={() => onChangeMacKeyboardType('magic')}
+              >
+                Magic (Numpad)
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            class="btn-sm"
+            disabled={!hasCustomizations}
+            onClick={() => {
+              onChangeRemaps({});
+              setConflictNotice(null);
+            }}
+          >
+            Reset All to Defaults
+          </button>
+        </div>
       </div>
 
       {conflictNotice && (

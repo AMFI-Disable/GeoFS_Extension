@@ -76,6 +76,26 @@ export class SimUtilitiesModule implements IModule {
         const on = this.walkaround.toggle();
         this.ctx?.anchors.showToast(on ? 'Walkaround ON (WASD)' : 'Walkaround OFF');
       }) ?? null;
+
+    const unsubSimAction =
+      context.onEvent?.<{ type?: string }>('sim:action', (action) => {
+        if (action?.type === 'toggleWalkaround') {
+          const on = this.walkaround.toggle();
+          this.ctx?.anchors.showToast(on ? 'Walkaround ON (WASD)' : 'Walkaround OFF');
+        } else if (action?.type === 'toggleCheatsheet') {
+          this.shortcutOverlay.toggle();
+        } else if (action?.type === 'toggleSlew') {
+          const current = context.getSettings().realismOptions ?? {};
+          const nextOn = !isSlewEnabled(current);
+          context.updateSettings({ realismOptions: { ...current, slewMode: nextOn } });
+          this.ctx?.anchors.showToast(nextOn ? 'Slew Mode ON' : 'Slew Mode OFF');
+        }
+      }) ?? null;
+    const prevWalk = this.unbindWalkKey;
+    this.unbindWalkKey = () => {
+      unsubSimAction?.();
+      prevWalk?.();
+    };
   }
 
   public onSettingsChange(settings: ExtensionSettings): void {

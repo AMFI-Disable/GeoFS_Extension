@@ -96,6 +96,26 @@ export class VisualsLightingModule implements IModule {
         }
       ) ?? null;
 
+    const unsubLightsAction =
+      context.onEvent?.<{ type?: string }>('sim:action', (action) => {
+        if (action?.type === 'toggleLights') {
+          const nextOn = !(this.lightSwitches.landing || this.lightSwitches.taxi);
+          this.lightSwitches = {
+            ...this.lightSwitches,
+            landing: nextOn,
+            taxi: nextOn,
+            turnoff: nextOn
+          };
+          this.syncHudTab?.();
+          this.ctx?.anchors.showToast(nextOn ? 'Landing & Taxi Lights ON' : 'Landing & Taxi Lights OFF');
+        }
+      }) ?? null;
+    const prevLights = this.unbindLightsKey;
+    this.unbindLightsKey = () => {
+      unsubLightsAction?.();
+      prevLights?.();
+    };
+
     if (typeof document !== 'undefined' && typeof context.anchors?.registerHudTab === 'function') {
       const hudTab = document.createElement('div');
       hudTab.style.cssText = 'display:flex;flex-direction:column;gap:5px;font-size:10px;color:#e5e7eb;';

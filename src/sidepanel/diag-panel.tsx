@@ -1,4 +1,3 @@
-import type { OsPlatform } from '../core/keybind-manager';
 import { HelpLabel, SETTING_TIPS } from '../shared/help-tip';
 import type { DiagEntry } from '../shared/settings-store';
 import type { ExtensionSettings, OpSyncPolicy } from '../types/settings';
@@ -13,18 +12,14 @@ const THRUST_PRESETS = [1, 10, 100, 1000, 10000, 100000, 1000000] as const;
 
 interface DiagPanelProps {
   settings: ExtensionSettings;
-  effectiveOs: OsPlatform;
   diags: DiagEntry[];
-  onPatchExt: (patch: Partial<ExtensionSettings>) => void;
   onPatchScript: (patch: Partial<ExtensionSettings>) => void;
   onClearDiags: () => void;
 }
 
 export function DiagPanel({
   settings,
-  effectiveOs,
   diags,
-  onPatchExt,
   onPatchScript,
   onClearDiags
 }: DiagPanelProps) {
@@ -116,39 +111,6 @@ export function DiagPanel({
             </button>
           ))}
         </div>
-      </div>
-
-      <div class="panel-card">
-        <div class="section-heading">Keyboard &amp; OS Adapter ({effectiveOs.toUpperCase()})</div>
-        <label class="switch-row">
-          <HelpLabel label="Sim Key Translator" tip={SETTING_TIPS.simKeyTranslatorEnabled} />
-          <input
-            type="checkbox"
-            checked={settings.simKeyTranslatorEnabled}
-            onChange={(e) => onPatchExt({ simKeyTranslatorEnabled: (e.target as HTMLInputElement).checked })}
-          />
-        </label>
-        {effectiveOs === 'mac' && (
-          <div class="field-row">
-            <HelpLabel label="Mac Keyboard" tip={SETTING_TIPS.macKeyboardType} />
-            <div class="chip-group">
-              <button
-                type="button"
-                class={`chip-btn ${settings.macKeyboardType !== 'magic' ? 'active' : ''}`}
-                onClick={() => onPatchExt({ macKeyboardType: 'macbook' })}
-              >
-                MacBook
-              </button>
-              <button
-                type="button"
-                class={`chip-btn ${settings.macKeyboardType === 'magic' ? 'active' : ''}`}
-                onClick={() => onPatchExt({ macKeyboardType: 'magic' })}
-              >
-                Magic (Numpad)
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
       <div class="panel-card panel-span-full">

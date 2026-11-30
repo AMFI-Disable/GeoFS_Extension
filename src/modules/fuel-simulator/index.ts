@@ -345,6 +345,21 @@ export class FuelSimulatorModule implements IModule {
 
     this.onSettingsChange(context.getSettings());
     this.unmountTab = context.anchors.registerHudTab('fuel', 'FUEL', el);
+
+    const unsubAction = context.onEvent?.<{ type?: string; kg?: number }>('sim:action', (action) => {
+      if (action?.type === 'refuelFull') {
+        setPercent(100);
+      } else if (action?.type === 'setFuelKg' && typeof action.kg === 'number' && Number.isFinite(action.kg)) {
+        if (this.maxFuelKg > 0) {
+          setPercent((action.kg / this.maxFuelKg) * 100);
+        }
+      }
+    });
+    const prevUnmount = this.unmountTab;
+    this.unmountTab = () => {
+      unsubAction?.();
+      prevUnmount?.();
+    };
   }
 
   public onSettingsChange(settings: ExtensionSettings): void {
