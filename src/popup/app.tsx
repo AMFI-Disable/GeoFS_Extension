@@ -19,13 +19,16 @@ import { UpdateBanner } from '../shared/update-banner';
 import { getCachedUpdateInfo, type UpdateInfo } from '../shared/update-checker';
 import { detectDisplayProfile } from '../shared/display-calibrator';
 import {
-  DEFAULT_EXTENSION_CONFIG,
   DEFAULT_SETTINGS,
+  FLIGHT_MODE_PRESETS,
+  normalizeModuleMutualExclusion,
   type CalibratorPreset,
   type ExtensionSettings,
+  type FlightModePresetId,
   type LandingRecord,
   type ThemeMode
 } from '../types/settings';
+import { saveScriptPatch } from '../shared/settings-store';
 
 export function App() {
   const [tab, setTab] = useState<'modules' | 'quick'>(() => {
@@ -73,21 +76,27 @@ export function App() {
   }, [settings.themeMode]);
 
   const toggleModule = (id: string) => {
-    const nextModules = { ...settings.modules, [id]: !settings.modules[id] };
+    const nextModules = normalizeModuleMutualExclusion({ ...settings.modules, [id]: !settings.modules[id] }, id);
     setSettings((prev) => ({ ...prev, modules: nextModules }));
     void saveExtensionPatch({ modules: nextModules }).then(setSettings);
   };
 
-  const applyPreset = (mode: 'default' | 'all' | 'minimal' | 'none') => {
+  const applyFlightPreset = (presetId: FlightModePresetId) => {
+    const preset = FLIGHT_MODE_PRESETS[presetId];
+    const nextModules = normalizeModuleMutualExclusion(preset.modules);
+    setSettings((prev) => ({ ...prev, ...preset.scriptPatch, modules: nextModules }));
+    void saveExtensionPatch({ modules: nextModules }).then(setSettings);
+    void saveScriptPatch(preset.scriptPatch).then(setSettings);
+  };
+
+  const applyPreset = (mode: 'all' | 'none') => {
     const nextModules: Record<string, boolean> = {};
     for (const m of MODULE_META) {
-      if (mode === 'default') nextModules[m.id] = Boolean(DEFAULT_EXTENSION_CONFIG.modules[m.id]);
-      else if (mode === 'all') nextModules[m.id] = true;
-      else if (mode === 'none') nextModules[m.id] = false;
-      else nextModules[m.id] = ['information-display', 'autothrottle', 'landing-statistics'].includes(m.id);
+      nextModules[m.id] = mode === 'all';
     }
-    setSettings((prev) => ({ ...prev, modules: nextModules }));
-    void saveExtensionPatch({ modules: nextModules }).then(setSettings);
+    const normalized = normalizeModuleMutualExclusion(nextModules);
+    setSettings((prev) => ({ ...prev, modules: normalized }));
+    void saveExtensionPatch({ modules: normalized }).then(setSettings);
   };
 
   const handleOpenSidePanel = async () => {
@@ -173,19 +182,22 @@ export function App() {
       {tab === 'modules' && (
         <>
           <div class="preset-bar">
-            <span class="preset-bar-label">Avionics & Addons</span>
+            <span class="preset-bar-label">Flight Mode</span>
             <div class="preset-links">
-              <button type="button" class="link-btn" onClick={() => applyPreset('default')}>
-                Default
+              <button type="button" class="link-btn" onClick={() => applyFlightPreset('standard')}>
+                Standard
+              </button>
+              <button type="button" class="link-btn" onClick={() => applyFlightPreset('airliner-ifr')}>
+                Airliner IFR
+              </button>
+              <button type="button" class="link-btn" onClick={() => applyFlightPreset('casual')}>
+                Casual
               </button>
               <button type="button" class="link-btn" onClick={() => applyPreset('all')}>
-                All On
-              </button>
-              <button type="button" class="link-btn" onClick={() => applyPreset('minimal')}>
-                Minimal
+                All
               </button>
               <button type="button" class="link-btn" onClick={() => applyPreset('none')}>
-                All Off
+                None
               </button>
             </div>
           </div>

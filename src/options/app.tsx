@@ -44,9 +44,12 @@ import {
 import type { AircraftCategory, AircraftProfile } from '../types/module';
 import {
   DEFAULT_SETTINGS,
+  FLIGHT_MODE_PRESETS,
+  normalizeModuleMutualExclusion,
   splitSettings,
   type CalibratorPreset,
   type ExtensionSettings,
+  type FlightModePresetId,
   type ImageryProviderMode,
   type KeybindConfig,
   type KeyboardOsProfile,
@@ -194,6 +197,13 @@ export function App() {
     void saveScriptPatch(patch);
   };
 
+  const applyFlightPreset = (presetId: FlightModePresetId) => {
+    const preset = FLIGHT_MODE_PRESETS[presetId];
+    const normalized = normalizeModuleMutualExclusion(preset.modules);
+    patchExt({ modules: normalized });
+    patchScr(preset.scriptPatch);
+  };
+
   const applyPreset = (mode: 'all' | 'ifr' | 'vfr' | 'minimal' | 'none') => {
     const nextModules: Record<string, boolean> = {};
     for (const m of MODULE_META) {
@@ -201,7 +211,7 @@ export function App() {
       else if (mode === 'none') nextModules[m.id] = false;
       else if (mode === 'ifr') {
         nextModules[m.id] = [
-          'autothrottle',
+          'autopilot-pp',
           'information-display',
           'checklist-system',
           'fuel-simulator',
@@ -219,10 +229,10 @@ export function App() {
           'gate-spawner'
         ].includes(m.id);
       } else {
-        nextModules[m.id] = ['information-display', 'autothrottle', 'landing-statistics'].includes(m.id);
+        nextModules[m.id] = ['information-display', 'autopilot-pp', 'landing-statistics'].includes(m.id);
       }
     }
-    patchExt({ modules: nextModules });
+    patchExt({ modules: normalizeModuleMutualExclusion(nextModules) });
   };
 
   const filteredCatalog = useMemo(() => {
@@ -373,17 +383,17 @@ export function App() {
           <div class="panel-card">
             <div class="section-heading">Modules</div>
             <div class="preset-row">
-              <button type="button" class="btn-sm" onClick={() => applyPreset('all')}>
-                All On
+              <button type="button" class="btn-sm btn-accent" onClick={() => applyFlightPreset('standard')}>
+                Standard
               </button>
-              <button type="button" class="btn-sm" onClick={() => applyPreset('ifr')}>
+              <button type="button" class="btn-sm" onClick={() => applyFlightPreset('airliner-ifr')}>
                 Airliner IFR
               </button>
-              <button type="button" class="btn-sm" onClick={() => applyPreset('vfr')}>
-                VFR / Glider
+              <button type="button" class="btn-sm" onClick={() => applyFlightPreset('casual')}>
+                Casual
               </button>
-              <button type="button" class="btn-sm" onClick={() => applyPreset('minimal')}>
-                Minimal
+              <button type="button" class="btn-sm" onClick={() => applyPreset('all')}>
+                All On
               </button>
               <button type="button" class="btn-sm" onClick={() => applyPreset('none')}>
                 All Off
@@ -408,7 +418,12 @@ export function App() {
                           type="checkbox"
                           checked={Boolean(settings.modules[m.id])}
                           onChange={() =>
-                            patchExt({ modules: { ...settings.modules, [m.id]: !settings.modules[m.id] } })
+                            patchExt({
+                              modules: normalizeModuleMutualExclusion(
+                                { ...settings.modules, [m.id]: !settings.modules[m.id] },
+                                m.id
+                              )
+                            })
                           }
                         />
                       </label>

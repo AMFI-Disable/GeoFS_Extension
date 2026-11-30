@@ -153,8 +153,8 @@ export type ExtensionSettings = ExtensionConfig & ScriptConfig;
 
 export const DEFAULT_EXTENSION_CONFIG: ExtensionConfig = {
   modules: {
-    'autothrottle': true,
-    'autopilot-pp': false,
+    'autothrottle': false,
+    'autopilot-pp': true,
     'information-display': true,
     'fuel-simulator': true,
     'overpowered-engines': false,
@@ -221,6 +221,78 @@ export const DEFAULT_SCRIPT_CONFIG: ScriptConfig = {
 export const DEFAULT_SETTINGS: ExtensionSettings = {
   ...DEFAULT_EXTENSION_CONFIG,
   ...DEFAULT_SCRIPT_CONFIG
+};
+
+export function normalizeModuleMutualExclusion(
+  modules: Record<string, boolean>,
+  toggledId?: string
+): Record<string, boolean> {
+  const next = { ...modules };
+  if (toggledId === 'autopilot-pp' && next['autopilot-pp']) {
+    next['autothrottle'] = false;
+  } else if (toggledId === 'autothrottle' && next['autothrottle']) {
+    next['autopilot-pp'] = false;
+  } else if (next['autopilot-pp'] && next['autothrottle']) {
+    next['autothrottle'] = false;
+  }
+  return next;
+}
+
+export type FlightModePresetId = 'standard' | 'airliner-ifr' | 'casual';
+
+export interface FlightModePreset {
+  id: FlightModePresetId;
+  label: string;
+  modules: Record<string, boolean>;
+  scriptPatch: Partial<ScriptConfig>;
+}
+
+export const FLIGHT_MODE_PRESETS: Record<FlightModePresetId, FlightModePreset> = {
+  standard: {
+    id: 'standard',
+    label: 'Standard',
+    modules: { ...DEFAULT_EXTENSION_CONFIG.modules },
+    scriptPatch: {
+      opSyncPolicy: 'ask',
+      fuelRealisticTanks: false,
+      fuelAutoRefuel: false,
+      failureProbabilitiesEnabled: false,
+      checklistEnforceMandatoryGates: true
+    }
+  },
+  'airliner-ifr': {
+    id: 'airliner-ifr',
+    label: 'Airliner IFR',
+    modules: {
+      ...DEFAULT_EXTENSION_CONFIG.modules,
+      'failure-simulator': true
+    },
+    scriptPatch: {
+      opSyncPolicy: 'ask',
+      fuelRealisticTanks: true,
+      fuelAutoRefuel: false,
+      failureProbabilitiesEnabled: true,
+      failureProbabilityIntervalSec: 180,
+      checklistEnforceMandatoryGates: true
+    }
+  },
+  casual: {
+    id: 'casual',
+    label: 'Casual',
+    modules: {
+      ...DEFAULT_EXTENSION_CONFIG.modules,
+      'overpowered-engines': true,
+      'failure-simulator': false,
+      'checklist-system': false
+    },
+    scriptPatch: {
+      opSyncPolicy: 'allow',
+      fuelRealisticTanks: false,
+      fuelAutoRefuel: true,
+      failureProbabilitiesEnabled: false,
+      checklistEnforceMandatoryGates: false
+    }
+  }
 };
 
 export function splitSettings(settings: ExtensionSettings): {
@@ -352,11 +424,11 @@ export function mergeSettings(
     landingReportSeconds: clampNum(combined.landingReportSeconds, DEFAULT_SCRIPT_CONFIG.landingReportSeconds, 3, 120),
     fpvProjectionFactor: clampNum(combined.fpvProjectionFactor, DEFAULT_SCRIPT_CONFIG.fpvProjectionFactor, 5, 50),
     lightIntensity: clampNum(combined.lightIntensity, DEFAULT_SCRIPT_CONFIG.lightIntensity, 0.2, 5.0),
-    modules: {
+    modules: normalizeModuleMutualExclusion({
       ...DEFAULT_EXTENSION_CONFIG.modules,
       ...(legacy.modules ?? {}),
       ...(ext.modules ?? {})
-    },
+    }),
     keybindings: {
       ...DEFAULT_EXTENSION_CONFIG.keybindings,
       ...(legacy.keybindings ?? {}),

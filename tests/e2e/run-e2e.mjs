@@ -382,8 +382,16 @@ async function run() {
     assert(clampedBox && clampedBox.x >= 0 && clampedBox.x + clampedBox.width <= 901, 'HUD should clamp within resized viewport');
     await simV3.setViewportSize({ width: 1280, height: 800 });
 
-    // 4. Autothrottle Native Bar, LANDING LCD Font & OP-SYNC Prompt
-    console.log('[E2E] Verifying Autothrottle, OP ENG Native AUTOPILOT Parity, LANDING font & OP-SYNC...');
+    // 4. Verify AP++ Default Mount, then Switch to Standalone Autothrottle for Legacy Bar Parity
+    console.log('[E2E] Verifying AP++ Default Mount & Standalone Autothrottle Parity...');
+    await simV3.waitForSelector('#ap-pp-button', { timeout: 8000 });
+    await optionsPage.evaluate(async () => {
+      const data = await chrome.storage.sync.get('geofs_ext_config');
+      const cfg = data.geofs_ext_config || {};
+      cfg.modules = { ...(cfg.modules || {}), 'autopilot-pp': false, autothrottle: true };
+      await chrome.storage.sync.set({ geofs_ext_config: cfg });
+    });
+    await simV3.waitForSelector('.ext-autothrottle-bar #autothrottle-button', { timeout: 8000 });
     const apBarInfo = await simV3.evaluate(() => {
       const apBar = document.querySelector('.geofs-autopilot-bar');
       const nativePad = apBar?.querySelector('.geofs-autopilot-pad');
