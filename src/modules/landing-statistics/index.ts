@@ -492,6 +492,12 @@ export class LandingStatisticsModule implements IModule {
         `${isBounce ? `Bounce #${this.bounces}` : 'Touchdown'}: ${record.vsFpm} fpm | ${record.gForce}G | ${rating}`,
         rating === 'Crash' ? 'critical' : rating === 'Hard' || rating === 'Bone Shaker' ? 'warn' : 'info'
       );
+      this.ctx.emitEvent?.('landing:recorded', {
+        vsFpm: record.vsFpm,
+        stars: record.stars,
+        grade: rating,
+        timestamp: Date.now()
+      });
       this.ctx.emitDiag?.('LANDING_RECORDED', {
         rating: record.rating,
         vsFpm: record.vsFpm,

@@ -165,10 +165,28 @@ export class AutopilotPlusModule implements IModule {
           this.disengage('ELEC FAIL');
         } else if (type === 'pitot' && this.engaged && (this.verticalMode === 'flch' || this.verticalMode === 'vnav')) {
           this.verticalMode = 'alt';
+        } else if (
+          (this.landingArmed || this.verticalMode === 'gs') &&
+          /engine|hydraulic|aileron|elevator|rudder|flap/i.test(type)
+        ) {
+          this.landingArmed = false;
+          if (this.verticalMode === 'gs') this.verticalMode = 'vs';
+          this.ctx?.emitDiag?.('APPP_AUTOLAND_INHIBITED', { type });
         }
         this.emitSnapshot(true);
       })
     );
+    if (typeof context.onEvent === 'function') {
+      this.unmounts.push(
+        context.onEvent('sim:touchdown', () => {
+          if (this.engaged && this.lateralMode !== 'loc') {
+            this.disengage('TOUCHDOWN');
+            this.ctx?.emitDiag?.('APPP_TOUCHDOWN_DISENGAGE', { reason: 'TOUCHDOWN' });
+            this.emitSnapshot(true);
+          }
+        })
+      );
+    }
     this.unmounts.push(
       context.onEvent<{ type: string }>('failure:cleared', ({ type }) => {
         if (!type) return;
@@ -1101,7 +1119,9 @@ export class AutopilotPlusModule implements IModule {
         ? 'Pitot-Static Failure'
         : this.activeFailures.has('hydraulics')
           ? 'Hydraulic Degradation'
-          : null;
+          : Array.from(this.activeFailures).some((f) => /engine|aileron|elevator|rudder|flap/i.test(f))
+            ? 'Autoland Inhibited (Control/Engine Failure)'
+            : null;
 
     return {
       engaged: this.engaged,

@@ -145,7 +145,8 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
         sasActive: false,
         checklistPhase: 'PRE-TAKEOFF',
         checklistPending: 0,
-        apPp: null as unknown
+        apPp: null as unknown,
+        lastLanding: null as { vsFpm: number; stars: number; grade: string; timestamp: number } | null
       };
 
       anchors.init();
@@ -180,6 +181,11 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
       subscribe<{ phase: string; pending: number }>('checklist:phase', ({ phase, pending }) => {
         if (phase) liveState.checklistPhase = phase;
         if (Number.isFinite(pending)) liveState.checklistPending = pending;
+      });
+      subscribe<{ vsFpm: number; stars: number; grade: string; timestamp: number }>('landing:recorded', (d) => {
+        if (d && Number.isFinite(d.vsFpm)) {
+          liveState.lastLanding = d;
+        }
       });
       let lastBridgeSyncMs = 0;
       let lastRadarSyncMs = 0;
@@ -222,7 +228,8 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
             checklistPhase: liveState.checklistPhase,
             checklistPending: liveState.checklistPending,
             apPp: liveState.apPp,
-            radar: cachedRadar
+            radar: cachedRadar,
+            lastLanding: liveState.lastLanding
           }
         });
       };
