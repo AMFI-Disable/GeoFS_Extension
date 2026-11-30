@@ -146,7 +146,8 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
         checklistPhase: 'PRE-TAKEOFF',
         checklistPending: 0,
         apPp: null as unknown,
-        lastLanding: null as { vsFpm: number; stars: number; grade: string; timestamp: number } | null
+        lastLanding: null as { vsFpm: number; stars: number; grade: string; timestamp: number } | null,
+        lastTranslation: null as { source: string; targetKey: string; ts: number } | null
       };
 
       anchors.init();
@@ -190,7 +191,17 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
       let lastBridgeSyncMs = 0;
       let lastRadarSyncMs = 0;
       let lastApPpPostMs = 0;
+      let lastTranslationPostMs = 0;
       let cachedRadar: unknown = null;
+
+      translator.setOnTranslated((ev) => {
+        liveState.lastTranslation = ev;
+        const latest = bus.getLatest();
+        if (latest && ev.ts - lastTranslationPostMs >= 80) {
+          lastTranslationPostMs = ev.ts;
+          postLiveTelemetry(latest);
+        }
+      });
 
       window.__geofsExt = {
         manager,
@@ -229,7 +240,8 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
             checklistPending: liveState.checklistPending,
             apPp: liveState.apPp,
             radar: cachedRadar,
-            lastLanding: liveState.lastLanding
+            lastLanding: liveState.lastLanding,
+            lastTranslation: liveState.lastTranslation
           }
         });
       };

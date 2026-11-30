@@ -61,6 +61,7 @@ export interface LiveTelemetrySummary {
   apPp?: ApPpSnapshot | null;
   radar?: RadarSnapshot | null;
   lastLanding?: { vsFpm: number; stars: number; grade: string; timestamp: number } | null;
+  lastTranslation?: { source: string; targetKey: string; ts: number } | null;
 }
 
 export interface DiagEntry {
