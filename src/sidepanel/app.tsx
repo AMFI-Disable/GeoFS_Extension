@@ -57,6 +57,7 @@ export function App() {
   });
   const [simbriefOfp, setSimbriefOfp] = useState<SimBriefOfp | null>(null);
   const [simbriefStatus, setSimbriefStatus] = useState('');
+  const [syncedEfbIcao, setSyncedEfbIcao] = useState<string | undefined>(undefined);
   const [isFullTab, setIsFullTab] = useState<boolean>(() => {
     try {
       return new URLSearchParams(window.location.search).get('mode') === 'tab' || window.innerWidth >= 720;
@@ -304,6 +305,7 @@ export function App() {
               onUserChange={setSimbriefUser}
               onOfpChange={setSimbriefOfp}
               onStatusChange={setSimbriefStatus}
+              onSyncDestinationIcao={setSyncedEfbIcao}
             />
           }
         />
@@ -322,7 +324,10 @@ export function App() {
       )}
 
       {panelTab === 'efb' && (
-        <EfbPanel ownCallsign={simbriefOfp?.callsign || live?.aircraftProfile?.name || 'GEOFS1'} />
+        <EfbPanel
+          ownCallsign={simbriefOfp?.callsign || live?.aircraftProfile?.name || 'GEOFS1'}
+          defaultIcao={syncedEfbIcao || simbriefOfp?.destination}
+        />
       )}
 
       {panelTab === 'realism' && (

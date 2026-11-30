@@ -11,6 +11,7 @@ import { loadLogbook } from '../shared/settings-store';
 
 interface EfbPanelProps {
   ownCallsign: string;
+  defaultIcao?: string;
 }
 
 const ATC_TEMPLATES: ReadonlyArray<{ label: string; text: (freq: string, cs: string, apt: string) => string }> = [
@@ -36,8 +37,14 @@ const ATC_TEMPLATES: ReadonlyArray<{ label: string; text: (freq: string, cs: str
   }
 ];
 
-export function EfbPanel({ ownCallsign }: EfbPanelProps) {
-  const [icao, setIcao] = useState('KSFO');
+export function EfbPanel({ ownCallsign, defaultIcao }: EfbPanelProps) {
+  const [icao, setIcao] = useState(defaultIcao || 'KSFO');
+
+  useEffect(() => {
+    if (defaultIcao && defaultIcao.trim().length >= 3) {
+      setIcao(defaultIcao.trim().toUpperCase());
+    }
+  }, [defaultIcao]);
   const [charts, setCharts] = useState<AirportChartEntry[]>([]);
   const [chartStatus, setChartStatus] = useState('');
   const [rwyHdg, setRwyHdg] = useState(280);

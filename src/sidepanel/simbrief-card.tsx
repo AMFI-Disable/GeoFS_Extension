@@ -1,5 +1,5 @@
 import { clearCachedSimBriefOfp, fetchSimBriefOfp, type SimBriefOfp } from '../shared/simbrief';
-import { sendApPpCommand } from '../shared/settings-store';
+import { sendApPpCommand, sendSimAction } from '../shared/settings-store';
 
 interface SimBriefCardProps {
   simbriefUser: string;
@@ -9,6 +9,7 @@ interface SimBriefCardProps {
   onUserChange: (user: string) => void;
   onOfpChange: (ofp: SimBriefOfp | null) => void;
   onStatusChange: (status: string) => void;
+  onSyncDestinationIcao?: (icao: string) => void;
 }
 
 export function SimBriefCard({
@@ -18,7 +19,8 @@ export function SimBriefCard({
   activeTabId,
   onUserChange,
   onOfpChange,
-  onStatusChange
+  onStatusChange,
+  onSyncDestinationIcao
 }: SimBriefCardProps) {
   const handleImport = async () => {
     onStatusChange('Fetching SimBrief OFP...');
@@ -29,6 +31,23 @@ export function SimBriefCard({
     } catch (err) {
       onStatusChange(err instanceof Error ? err.message : 'Fetch failed');
     }
+  };
+
+  const handleApplyFullPlan = async () => {
+    if (!simbriefOfp) return;
+    if (simbriefOfp.waypoints.length > 0) {
+      await sendApPpCommand({ type: 'setRoute', waypoints: simbriefOfp.waypoints, source: 'simbrief' }, activeTabId);
+    }
+    if (simbriefOfp.cruiseAltFt > 0) {
+      await sendApPpCommand({ type: 'setAltitude', feet: simbriefOfp.cruiseAltFt }, activeTabId);
+    }
+    if (simbriefOfp.blockFuelKg > 0) {
+      await sendSimAction({ type: 'setFuelKg', kg: simbriefOfp.blockFuelKg }, activeTabId);
+    }
+    if (simbriefOfp.destination) {
+      onSyncDestinationIcao?.(simbriefOfp.destination);
+    }
+    onStatusChange('Synced LNAV route, cruise alt, fuel & EFB destination.');
   };
 
   return (
@@ -76,6 +95,13 @@ export function SimBriefCard({
             {simbriefOfp.waypoints.length > 0 ? ` · ${simbriefOfp.waypoints.length} Waypoints` : ''}
           </div>
           <div class="chip-group">
+            <button
+              type="button"
+              class="btn-sm btn-accent"
+              onClick={() => void handleApplyFullPlan()}
+            >
+              Apply Full Flight Plan
+            </button>
             {simbriefOfp.waypoints.length > 0 && (
               <button
                 type="button"
