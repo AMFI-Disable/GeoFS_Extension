@@ -1,3 +1,4 @@
+import { memo } from 'preact/compat';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import {
   detectGeoFSKeyCollision,
@@ -37,7 +38,7 @@ interface KeystrokeEditorProps {
   onChangeMacKeyboardType?: (type: MacKeyboardType) => void;
 }
 
-export function KeystrokeEditor({
+export const KeystrokeEditor = memo(function KeystrokeEditor({
   enabled,
   osProfile,
   effectiveOs,
@@ -357,4 +358,4 @@ export function KeystrokeEditor({
       </div>
     </div>
   );
-}
+});

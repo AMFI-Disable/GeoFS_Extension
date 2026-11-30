@@ -1,3 +1,4 @@
+import { memo } from 'preact/compat';
 import { HelpLabel, SETTING_TIPS } from '../shared/help-tip';
 import type { DiagEntry } from '../shared/settings-store';
 import type { ExtensionSettings, OpSyncPolicy } from '../types/settings';
@@ -17,7 +18,7 @@ interface DiagPanelProps {
   onClearDiags: () => void;
 }
 
-export function DiagPanel({
+export const DiagPanel = memo(function DiagPanel({
   settings,
   diags,
   onPatchScript,
@@ -146,4 +147,4 @@ export function DiagPanel({
       </div>
     </div>
   );
-}
+});

@@ -1,3 +1,4 @@
+import { memo } from 'preact/compat';
 import { sendSimAction, type LiveTelemetrySummary } from '../shared/settings-store';
 
 interface AdvisoryBannerProps {
@@ -5,7 +6,7 @@ interface AdvisoryBannerProps {
   tabId?: number;
 }
 
-export function AdvisoryBanner({ live, tabId }: AdvisoryBannerProps) {
+export const AdvisoryBanner = memo(function AdvisoryBanner({ live, tabId }: AdvisoryBannerProps) {
   if (!live?.simMajor) return null;
 
   const failures = live.activeFailures ?? [];
@@ -85,4 +86,4 @@ export function AdvisoryBanner({ live, tabId }: AdvisoryBannerProps) {
   }
 
   return null;
-}
+});

@@ -1,3 +1,4 @@
+import { memo } from 'preact/compat';
 import type { LiveTelemetrySummary } from '../shared/settings-store';
 import type { OpSyncPolicy } from '../types/settings';
 
@@ -7,7 +8,7 @@ interface TelemetryStripProps {
   opSyncPolicy: OpSyncPolicy;
 }
 
-export function TelemetryStrip({ live, opStability, opSyncPolicy }: TelemetryStripProps) {
+export const TelemetryStrip = memo(function TelemetryStrip({ live, opStability, opSyncPolicy }: TelemetryStripProps) {
   return (
     <div class="dashboard-top-row">
       <div class="telemetry-strip telemetry-strip--wide">
@@ -57,4 +58,4 @@ export function TelemetryStrip({ live, opStability, opSyncPolicy }: TelemetryStr
       </div>
     </div>
   );
-}
+});

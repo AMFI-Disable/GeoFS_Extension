@@ -1,3 +1,4 @@
+import { memo } from 'preact/compat';
 import { REALISM_OPTION_GROUPS, REALISM_OPTION_META } from '../modules/realism-pack';
 import { HelpLabel, SETTING_TIPS } from '../shared/help-tip';
 import type { ExtensionSettings, RealismOptions } from '../types/settings';
@@ -9,7 +10,7 @@ interface RealismPanelProps {
   onToggleRealism: (key: keyof RealismOptions) => void;
 }
 
-export function RealismPanel({ settings, isV4, onPatchScript, onToggleRealism }: RealismPanelProps) {
+export const RealismPanel = memo(function RealismPanel({ settings, isV4, onPatchScript, onToggleRealism }: RealismPanelProps) {
   return (
     <div class="panel-grid-2">
       <div class="panel-card">
@@ -121,4 +122,4 @@ export function RealismPanel({ settings, isV4, onPatchScript, onToggleRealism }:
       </div>
     </div>
   );
-}
+});

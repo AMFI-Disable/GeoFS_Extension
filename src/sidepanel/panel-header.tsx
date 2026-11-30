@@ -1,3 +1,4 @@
+import { memo } from 'preact/compat';
 import type { OsPlatform } from '../core/keybind-manager';
 import type { DisplayProfile, ResolvedCalibratorPreset } from '../shared/display-calibrator';
 import type { GeoFSTabInfo, LiveTelemetrySummary } from '../shared/settings-store';
@@ -19,7 +20,7 @@ interface PanelHeaderProps {
   onSelectMacKeyboard: (type: MacKeyboardType) => void;
 }
 
-export function PanelHeader({
+export const PanelHeader = memo(function PanelHeader({
   live,
   geofsTabs,
   activeTab,
@@ -110,4 +111,4 @@ export function PanelHeader({
       )}
     </>
   );
-}
+});

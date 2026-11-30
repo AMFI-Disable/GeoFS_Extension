@@ -290,6 +290,7 @@ export function App() {
         <ApPpPanel
           enabled={Boolean(settings.modules['autopilot-pp'])}
           snapshot={live?.apPp}
+          aircraft={live?.aircraftProfile}
           tabId={activeTab?.id}
           onEnable={() => {
             const nextModules = { ...settings.modules, 'autopilot-pp': true, autothrottle: false };

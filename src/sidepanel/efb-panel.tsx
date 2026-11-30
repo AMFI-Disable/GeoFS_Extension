@@ -1,3 +1,4 @@
+import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
 import { computeRunwayWind, fetchFaaCharts, type AirportChartEntry } from '../shared/airport-charts';
 import {
@@ -37,7 +38,7 @@ const ATC_TEMPLATES: ReadonlyArray<{ label: string; text: (freq: string, cs: str
   }
 ];
 
-export function EfbPanel({ ownCallsign, defaultIcao }: EfbPanelProps) {
+export const EfbPanel = memo(function EfbPanel({ ownCallsign, defaultIcao }: EfbPanelProps) {
   const [icao, setIcao] = useState(defaultIcao || 'KSFO');
 
   useEffect(() => {
@@ -235,4 +236,4 @@ export function EfbPanel({ ownCallsign, defaultIcao }: EfbPanelProps) {
       </div>
     </div>
   );
-}
+});

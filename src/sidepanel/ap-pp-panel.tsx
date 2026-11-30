@@ -2,16 +2,18 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { ApPpCommand, ApPpSnapshot } from '../modules/autopilot-pp/types';
 import { sendApPpCommand } from '../shared/settings-store';
+import type { AircraftProfile } from '../types/module';
 
 interface ApPpPanelProps {
   enabled: boolean;
   snapshot: ApPpSnapshot | null | undefined;
+  aircraft?: AircraftProfile | null;
   tabId?: number;
   onEnable: () => void;
   extraCard?: ComponentChildren;
 }
 
-export function ApPpPanel({ enabled, snapshot, tabId, onEnable, extraCard }: ApPpPanelProps) {
+export function ApPpPanel({ enabled, snapshot, aircraft, tabId, onEnable, extraCard }: ApPpPanelProps) {
   const [latInput, setLatInput] = useState('37.619');
   const [lonInput, setLonInput] = useState('-122.375');
   const [spdInput, setSpdInput] = useState('');
@@ -122,6 +124,8 @@ export function ApPpPanel({ enabled, snapshot, tabId, onEnable, extraCard }: ApP
           <span class="section-heading">Speed &amp; Autothrottle</span>
           <span class="muted-hint">
             KTAS {ap?.ktas ?? '--'} · XOVER {ap?.crossoverAltFt ? `FL${Math.round(ap.crossoverAltFt / 100)}` : '--'}
+            {aircraft?.vSpeeds?.VR ? ` · VR ${aircraft.vSpeeds.VR}` : ''}
+            {aircraft?.vSpeeds?.Vne ? ` · Vne ${aircraft.vSpeeds.Vne}` : ''}
           </span>
         </div>
 
@@ -131,6 +135,11 @@ export function ApPpPanel({ enabled, snapshot, tabId, onEnable, extraCard }: ApP
               type="button"
               key={m}
               class={`chip-btn ${ap?.speedMode === m ? (m === 'off' ? 'is-disabled-state' : 'active') : ''}`}
+              title={
+                m === 'mach' && (aircraft?.category === 'ga-piston' || aircraft?.category === 'turboprop')
+                  ? 'Subsonic GA/Turboprop aircraft typically fly KTS'
+                  : undefined
+              }
               onClick={() => send({ type: 'setSpeedMode', mode: m })}
             >
               {m.toUpperCase()}
@@ -342,14 +351,16 @@ export function ApPpPanel({ enabled, snapshot, tabId, onEnable, extraCard }: ApP
             >
               {ap?.holdConfig.turnDir === 'L' ? 'Left Turn' : 'Right Turn'}
             </button>
-            <button
-              type="button"
-              class={`chip-btn ${ap?.hoverMode ? 'active' : ''}`}
-              title="Rotorcraft Auto-Hover & SAS"
-              onClick={() => send({ type: 'setHoverMode', enabled: !ap?.hoverMode })}
-            >
-              {ap?.hoverMode ? 'Hover: ON' : 'Hover Mode'}
-            </button>
+            {(aircraft?.category === 'rotorcraft' || ap?.hoverMode) && (
+              <button
+                type="button"
+                class={`chip-btn ${ap?.hoverMode ? 'active' : ''}`}
+                title="Rotorcraft Auto-Hover & SAS"
+                onClick={() => send({ type: 'setHoverMode', enabled: !ap?.hoverMode })}
+              >
+                {ap?.hoverMode ? 'Hover: ON' : 'Hover Mode'}
+              </button>
+            )}
           </div>
         </div>
 

@@ -114,7 +114,7 @@ export function RadarPanel({
     });
   }, [radar?.lat, radar?.lon, ownAltFt]);
 
-  // Poll free real-world ADS-B traffic (airplanes.live) every 10s when Both or ADS-B is active
+  // Poll free real-world ADS-B traffic (airplanes.live) every 10s when Both or ADS-B is active and tab is visible
   useEffect(() => {
     if (sourceMode === 'geofs') {
       setAdsbTraffic([]);
@@ -122,15 +122,21 @@ export function RadarPanel({
     }
     let cancelled = false;
     const pollAdsb = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       void fetchAdsbTraffic(centerLat, centerLon, Math.min(250, Math.max(25, rangeNm))).then((list) => {
         if (!cancelled) setAdsbTraffic(list);
       });
     };
+    const onVisibility = () => {
+      if (!document.hidden) pollAdsb();
+    };
     pollAdsb();
     const timer = setInterval(pollAdsb, 10000);
+    document.addEventListener?.('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
       clearInterval(timer);
+      document.removeEventListener?.('visibilitychange', onVisibility);
     };
   }, [sourceMode, Math.round(centerLat * 10), Math.round(centerLon * 10), rangeNm]);
 
