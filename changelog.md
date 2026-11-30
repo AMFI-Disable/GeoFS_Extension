@@ -7,6 +7,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added a dedicated, independent **Keyboard Translator** workspace (`src/shared/keyboard-workspace.tsx`, Options tab `2. Keyboard Translator`, Side Panel `Keys` tab, and Popup header shortcut) cataloging all 47 verified native GeoFS V4.0 keyboard actions across 7 categories with search, Press-to-Record rebinding, conflict detection, live `FIRED` feedback, and one-click reset.
+- Added [`tests/keyboard-translator-v4.test.ts`](tests/keyboard-translator-v4.test.ts) verifying all 47 GeoFS V4.0 catalog actions, all 18 native-first default mappings (including macOS Option dead-key glyphs), `Shift`/`Ctrl` modifier-leak protection, native/`Cmd+` passthrough, and conflict detection.
+
+### Changed
+
+- Modularized the Keyboard Translator into `src/core/keystroke/` (`v4-catalog.ts`, `presets.ts`, `engine.ts`) with a native-first preset (`=`/`-` for all-engine throttle, `Alt+`/`Shift+` on `=`/`-` for left/right throttles, `Alt+ArrowUp`/`ArrowDown`/`Enter` for elevator trim, and `Alt+1`–`9` for MacBook camera angles), preserving all 29 native single-key GeoFS V4.0 controls untouched while protecting `controls.shiftKeyPressed` / `controlKeyPressed` from modifier leakage.
+
 ---
 
 ## [0.4.0] - 2026-11-30
