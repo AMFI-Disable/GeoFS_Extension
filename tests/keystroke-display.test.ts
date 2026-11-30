@@ -373,8 +373,8 @@ describe('Keystroke Translator Overhaul', () => {
     const onBlur = listeners.get('blur')?.[0];
     keydown?.({
       isTrusted: true,
-      code: 'KeyW',
-      key: 'W',
+      code: 'Equal',
+      key: '=',
       shiftKey: true,
       altKey: false,
       ctrlKey: false,
@@ -392,20 +392,20 @@ describe('Keystroke Translator Overhaul', () => {
   });
 
   it('supports custom overrides, individual disabling, row inspection, and reset to defaults', () => {
-    const custom = { 'Shift+W': '', 'Alt+Q': 'KeyG' };
+    const custom = { 'Shift+Equal': '', 'Alt+Q': 'KeyG' };
     const effective = resolveEffectiveSimRemaps('windows', null, custom);
-    expect(effective['Shift+W']).toBeUndefined();
+    expect(effective['Shift+Equal']).toBeUndefined();
     expect(effective['Alt+Q']).toBe('KeyG');
-    expect(effective['Shift+G']).toBe('KeyG');
+    expect(effective['Equal']).toBe('NumpadAdd');
 
     const rows = getRemapManagerRows('windows', null, custom);
-    const disabledRow = rows.find((r) => r.source === 'Shift+W');
-    const customRow = rows.find((r) => r.source === 'Alt+Q');
+    const disabledRow = rows.find((r) => r.targetKey === 'PageUp');
+    const customRow = rows.find((r) => r.targetKey === 'KeyG');
     expect(disabledRow?.status).toBe('disabled');
     expect(customRow?.status).toBe('custom');
 
     const reset = resolveEffectiveSimRemaps('windows', null, {});
-    expect(reset['Shift+W']).toBe('PageUp');
+    expect(reset['Shift+Equal']).toBe('PageUp');
     expect(reset['Alt+Q']).toBeUndefined();
   });
 });

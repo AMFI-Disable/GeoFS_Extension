@@ -31,10 +31,46 @@ export function normalizeComboString(combo: string): string {
     .join('+');
 }
 
+function formatKeyToken(token: string): string {
+  switch (token) {
+    case 'Equal':
+      return '=';
+    case 'Minus':
+      return '-';
+    case 'BracketLeft':
+      return '[';
+    case 'BracketRight':
+      return ']';
+    case 'Semicolon':
+      return ';';
+    case 'Comma':
+      return ',';
+    case 'Period':
+      return '.';
+    case 'ArrowUp':
+      return '↑';
+    case 'ArrowDown':
+      return '↓';
+    case 'ArrowLeft':
+      return '←';
+    case 'ArrowRight':
+      return '→';
+    case 'Enter':
+      return '↵';
+    default:
+      return token;
+  }
+}
+
 export function formatComboForOs(combo: string, os: OsPlatform): string {
   const normalized = normalizeComboString(combo);
-  if (os !== 'mac') return normalized;
-  return normalized
+  if (!normalized) return '';
+  const parts = normalized.split('+');
+  const last = parts[parts.length - 1];
+  parts[parts.length - 1] = formatKeyToken(last);
+  const pretty = parts.join('+');
+  if (os !== 'mac') return pretty;
+  return pretty
     .replace(/Cmd\+/gi, '⌘')
     .replace(/Ctrl\+/gi, '⌃')
     .replace(/Alt\+/gi, '⌥')

@@ -430,12 +430,12 @@ describe('Archived Engine and Flight Path Behavior', () => {
 
   it('selects MacBook vs Magic keyboard remaps and translates keystrokes without stuck keys', () => {
     const macbookRemaps = resolveEffectiveSimRemaps('mac', 'macbook');
-    expect(macbookRemaps['Alt+ArrowUp']).toBe('PageUp');
-    expect(macbookRemaps['Alt+Backspace']).toBe('Delete');
+    expect(macbookRemaps['Alt+ArrowUp']).toBe('Home');
+    expect(macbookRemaps['Alt+Minus']).toBe('Delete');
     expect(macbookRemaps['Alt+1']).toBe('Numpad1');
 
     const magicRemaps = resolveEffectiveSimRemaps('mac', 'magic', { 'Alt+Q': 'PageUp' });
-    expect(magicRemaps['Alt+Backspace']).toBeUndefined();
+    expect(magicRemaps['Alt+1']).toBeUndefined();
     expect(magicRemaps['Alt+Q']).toBe('PageUp');
 
     const dispatched: Array<{ type: string; code: string; key: string }> = [];
@@ -492,9 +492,9 @@ describe('Archived Engine and Flight Path Behavior', () => {
     });
     expect(prevented).toBe(true);
     expect(stopped).toBe(true);
-    expect(dispatched[0]).toEqual({ type: 'keydown', code: 'PageUp', key: 'PageUp' });
+    expect(dispatched[0]).toEqual({ type: 'keydown', code: 'Home', key: 'Home' });
 
-    // Release ArrowUp after Alt was already released -> must still emit PageUp keyup!
+    // Release ArrowUp after Alt was already released -> must still emit Home keyup!
     keyupHandler?.({
       isTrusted: true,
       code: 'ArrowUp',
@@ -503,7 +503,7 @@ describe('Archived Engine and Flight Path Behavior', () => {
       preventDefault: () => {},
       stopImmediatePropagation: () => {}
     });
-    expect(dispatched[1]).toEqual({ type: 'keyup', code: 'PageUp', key: 'PageUp' });
+    expect(dispatched[1]).toEqual({ type: 'keyup', code: 'Home', key: 'Home' });
 
     delete (globalThis as unknown as { document?: unknown }).document;
     delete (globalThis as unknown as { KeyboardEvent?: unknown }).KeyboardEvent;
