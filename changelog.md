@@ -11,6 +11,10 @@
 
 - Added **Apple Studio Display 5K** (`5120×2880` / `2560×1440 @ 2x` and scaled Retina desktop modes) automatic detection and `1.18×` HUD/UI scaling preset (`studio-display`) across `src/shared/display-calibrator.ts`, Popup, Options, and Side Panel.
 - Added a full-featured **Keystroke Translator Manager** (`src/shared/keystroke-editor.tsx`) in both Options and a dedicated Side Panel **Keys** tab, with category filtering, Press-to-Record rebinding, collision warnings, per-row enable/disable/reset, custom mapping creation, and one-click **Reset All to Defaults**.
+- Added [`tests/proactive-coordination.test.ts`](tests/proactive-coordination.test.ts) verifying AP++ default enablement, `autopilot-pp`/`autothrottle` mutual exclusion, Flight Mode presets, `sim:action` fuel controls, and `sim:touchdown` disengagement.
+- Added a zero-clutter **Advisory Banner** (`src/sidepanel/advisory-banner.tsx`) surfacing prioritized active alerts (Emergency QRH, AP++ Envelope Protection, Low Fuel + 100% Refuel, Checklist Gates, and Touchdown Grade), a **Cockpit Quick Actions** bar (`sendSimAction`), and one-click **Flight Mode Presets** (`Standard`, `Airliner IFR`, `Casual`) in Popup and Options.
+- Added one-click **Apply Full Flight Plan** in `SimBriefCard` syncing LNAV route, cruise altitude, block fuel kg (`FuelSimulatorModule`), and EFB destination ICAO simultaneously, plus `sim:touchdown` AP++ handoff and `landing:recorded` telemetry coordination.
+- Enabled **AP++** (`autopilot-pp`) as the default autopilot/autothrottle suite with automatic mutual exclusion against standalone `autothrottle`, memoized Side Panel components (`preact/compat`), visibility-aware Radar polling, and aircraft-aware adaptive AP++ controls (`VR`/`Vne` badges, rotorcraft-only `Hover Mode`).
 - Added [`tests/keystroke-display.test.ts`](tests/keystroke-display.test.ts) verifying Apple Studio Display detection, every default flight and MacBook keystroke mapping, `keydown`/`keypress`/`keyup` suppression, editable-field immunity, and blur key-release safety.
 
 ### Changed
