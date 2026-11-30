@@ -830,3 +830,203 @@ input[type="range"] {
   cursor: pointer;
 }
 
+/* --- Responsive Full-Screen Panel & Visual Hierarchy Redesign --- */
+.telemetry-cell-value,
+.mono-num,
+table.data-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+body.is-full-tab .surface-shell,
+html[data-surface="options"] .surface-shell {
+  width: 100%;
+  max-width: min(1760px, 96vw);
+  margin: 0 auto;
+  padding: clamp(14px, 1.8vw, 26px);
+  gap: clamp(10px, 1.2vw, 16px);
+}
+
+.sidepanel-header-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border-soft);
+  padding-bottom: 8px;
+}
+
+body.is-full-tab .sidepanel-header-bar {
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+
+body.is-full-tab .sidepanel-header-bar .title {
+  font-size: 16px;
+  letter-spacing: 0.7px;
+}
+
+.sidepanel-tab-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--bg);
+  padding: 4px 0;
+}
+
+body.is-full-tab .sidepanel-tab-bar {
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+}
+
+body.is-full-tab .sidepanel-tab-bar .tab-btn {
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 7px;
+}
+
+.panel-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.panel-grid-3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.options-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.panel-span-full {
+  grid-column: 1 / -1;
+}
+
+.radar-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (min-width: 780px) {
+  .panel-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .panel-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (min-width: 960px) {
+  .radar-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+
+  .options-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .panel-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+/* Apple Studio Display 5K / 4K / Ultrawide Retina Desktop Optimization */
+html[data-display-preset="studio-display"] body.is-full-tab,
+html[data-display-preset="studio-display"][data-surface="options"] body {
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+html[data-display-preset="studio-display"] body.is-full-tab .surface-shell,
+html[data-display-preset="studio-display"][data-surface="options"] .surface-shell {
+  max-width: min(1920px, 95vw);
+  padding: 20px 28px 36px;
+  gap: 14px;
+}
+
+html[data-display-preset="studio-display"] .panel-card {
+  padding: 13px 15px;
+  border-radius: 10px;
+}
+
+html[data-display-preset="4k"] body.is-full-tab .surface-shell,
+html[data-display-preset="ultrawide"] body.is-full-tab .surface-shell,
+html[data-display-preset="4k"][data-surface="options"] .surface-shell,
+html[data-display-preset="ultrawide"][data-surface="options"] .surface-shell {
+  max-width: min(1920px, 95vw);
+}
+
+/* Keystroke Translator Manager Table */
+.keystroke-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.keystroke-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+}
+
+.keystroke-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.keystroke-table th,
+.keystroke-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-soft);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.keystroke-table th {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--muted);
+  background: var(--surface-alt);
+}
+
+.keystroke-table tr:last-child td {
+  border-bottom: none;
+}
+
+.keystroke-table tr.is-disabled-row {
+  opacity: 0.56;
+}
+
+

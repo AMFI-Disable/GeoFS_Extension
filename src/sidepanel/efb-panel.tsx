@@ -99,7 +99,7 @@ export function EfbPanel({ ownCallsign }: EfbPanelProps) {
   };
 
   return (
-    <div style="display:flex;flex-direction:column;gap:8px;">
+    <div class="panel-grid-3">
       {/* 1. Career & Random Flight Jobs */}
       <div class="panel-card" style="padding:8px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">

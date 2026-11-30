@@ -43,9 +43,9 @@ export function ApPpPanel({ enabled, snapshot, tabId, onEnable }: ApPpPanelProps
   const fma = ap?.fma ?? { thr: 'OFF', vert: 'OFF', lat: 'OFF', protection: null };
 
   return (
-    <div style="display:flex;flex-direction:column;gap:8px">
+    <div class="panel-grid-3">
       {/* FMA & Master Control */}
-      <div class="panel-card">
+      <div class="panel-card panel-span-full">
         <div class="section-heading" style="display:flex;align-items:center;justify-content:space-between">
           <span>Flight Mode Annunciator</span>
           {ap?.nativeSynced && <span class="badge badge--ok">SYNCED</span>}

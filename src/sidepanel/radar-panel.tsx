@@ -313,13 +313,7 @@ export function RadarPanel({
   };
 
   return (
-    <div
-      style={
-        fullTab
-          ? 'display:grid;grid-template-columns:minmax(0,1.45fr) minmax(280px,1fr);gap:12px;align-items:start;'
-          : 'display:flex;flex-direction:column;gap:8px;'
-      }
-    >
+    <div class={fullTab ? 'radar-workspace' : undefined} style={fullTab ? undefined : 'display:flex;flex-direction:column;gap:8px;'}>
       <div class="panel-card" style="padding:8px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:4px;flex-wrap:wrap;">
           <span class="section-heading" style="margin:0;">Global ATC Radar</span>

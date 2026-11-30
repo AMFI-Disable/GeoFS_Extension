@@ -155,6 +155,10 @@ export function App() {
     document.documentElement.dataset.displayPreset = effectiveDisplayPreset;
   }, [effectiveDisplayPreset]);
 
+  useEffect(() => {
+    document.body.classList.toggle('is-full-tab', isFullTab);
+  }, [isFullTab]);
+
   const patchExt = (patch: Partial<ExtensionSettings>) => {
     setSettings((prev) => mergeExtensionPatch(prev, patch));
     void saveExtensionPatch(patch);
@@ -175,15 +179,20 @@ export function App() {
   const effectiveOs = resolveEffectiveOs(settings.keyboardOsProfile);
 
   return (
-    <div class="surface-shell" style={isFullTab ? 'max-width:1240px;margin:0 auto;padding:14px 18px;' : undefined}>
-      <div class="header">
+    <div class="surface-shell">
+      <div class="sidepanel-header-bar">
         <div style="min-width:0">
           <div class="title">GeoFS_EXT</div>
           <div class="muted-hint" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
             {live?.aircraftProfile ? live.aircraftProfile.name : 'Open GeoFS to sync live flight data'}
           </div>
         </div>
-        <div style="display:flex;gap:4px;align-items:center;flex-shrink:0">
+        <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;flex-wrap:wrap">
+          {isFullTab && (
+            <span class="badge badge--info" title={displayInfo.label}>
+              {effectiveDisplayPreset === 'studio-display' ? 'Studio Display 5K' : displayInfo.resolution}
+            </span>
+          )}
           <span class={`badge ${live?.simMajor ? 'badge--ok' : ''}`}>
             {live?.simMajor ? `V${live.simMajor}` : 'Offline'}
           </span>
@@ -301,7 +310,7 @@ export function App() {
         </span>
       </div>
 
-      <div class="tabs" style="margin-bottom:2px">
+      <div class="tabs sidepanel-tab-bar" style="margin-bottom:2px">
         <button
           type="button"
           class={`tab-btn ${panelTab === 'ap-pp' ? 'active' : ''}`}
@@ -543,7 +552,7 @@ export function App() {
       )}
 
       {panelTab === 'realism' && (
-        <>
+        <div class="panel-grid-2">
       <div class="panel-card">
         <div class="section-heading">Fuel &amp; Failures</div>
         <label class="switch-row">
@@ -649,11 +658,11 @@ export function App() {
           </div>
         </div>
       </div>
-        </>
+        </div>
       )}
 
       {panelTab === 'diag' && (
-        <>
+        <div class="panel-grid-2">
           <div class="panel-card">
         <div class="section-heading">Keyboard &amp; OS Adapter ({effectiveOs.toUpperCase()})</div>
         <label class="switch-row">
@@ -687,7 +696,7 @@ export function App() {
         )}
       </div>
 
-      <div class="panel-card">
+      <div class="panel-card panel-span-full">
         <div class="field-row">
           <span class="section-heading" style="border:none;padding:0">
             Session Log
@@ -720,7 +729,7 @@ export function App() {
           )}
         </div>
       </div>
-        </>
+        </div>
       )}
     </div>
   );
