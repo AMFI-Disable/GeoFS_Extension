@@ -7,6 +7,17 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added **Apple Studio Display 5K** (`5120×2880` / `2560×1440 @ 2x` and scaled Retina desktop modes) automatic detection and `1.18×` HUD/UI scaling preset (`studio-display`) across `src/shared/display-calibrator.ts`, Popup, Options, and Side Panel.
+- Added a full-featured **Keystroke Translator Manager** (`src/shared/keystroke-editor.tsx`) in both Options and a dedicated Side Panel **Keys** tab, with category filtering, Press-to-Record rebinding, collision warnings, per-row enable/disable/reset, custom mapping creation, and one-click **Reset All to Defaults**.
+- Added [`tests/keystroke-display.test.ts`](tests/keystroke-display.test.ts) verifying Apple Studio Display detection, every default flight and MacBook keystroke mapping, `keydown`/`keypress`/`keyup` suppression, editable-field immunity, and blur key-release safety.
+
+### Changed
+
+- Redesigned the separate Side Panel (`sidepanel/index.html?mode=tab`), Options page, AP++, EFB, and Radar layouts with responsive multi-column grids (`.panel-grid-2`, `.panel-grid-3`, `.radar-workspace`), sticky header/tab bars, tabular numerals, and Retina desktop optimizations (`src/shared/styles.css`).
+- Overhauled `KeyboardTranslator` (`src/core/keyboard-translator.ts`) with a comprehensive cross-OS `DEFAULT_FLIGHT_REMAPS` preset (`Shift+W/S/X/Z/R/A/D/Q/E/G/B/Space/K/V/P/M`), capture-phase `keydown`/`keypress`/`keyup` suppression, re-entrancy guards, and text-field/`contenteditable` immunity so it runs reliably alongside **GeoFS Default Keystrokes** enabled.
+
 ### Fixed
 
 - Added a 5-error per-module circuit breaker (`ModuleManager`), `pagehide` teardown cleanup, reference-counted throttle-axis suppression (`SimAdapter.acquireThrottleAxisSuppression`), blur/visibility key-release guards, and removed the `geofs.autopilot.turnOff` monkey-patch in favor of telemetry transition observation.
