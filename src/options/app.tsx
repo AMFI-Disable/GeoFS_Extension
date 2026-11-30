@@ -7,17 +7,14 @@ import {
   formatComboForOs,
   normalizeComboString
 } from '../core/keybind-manager';
-import {
-  SIM_TARGET_KEYS,
-  resolveEffectiveOs,
-  resolveEffectiveSimRemaps
-} from '../core/keyboard-translator';
+import { resolveEffectiveOs } from '../core/keyboard-translator';
 import { triggerDownload } from '../core/logbook-export';
 import { getAllCatalogAircraft, type StaticAircraftSpec } from '../core/sim-adapter';
 import { getMandatoryProcedures } from '../modules/checklist-system/procedures';
 import { AircraftEditor } from '../shared/aircraft-editor';
 import { detectDisplayProfile } from '../shared/display-calibrator';
 import { HelpLabel, SETTING_TIPS } from '../shared/help-tip';
+import { KeystrokeEditor } from '../shared/keystroke-editor';
 import {
   MODULE_CATEGORY_META,
   MODULE_META,
@@ -101,8 +98,6 @@ export function App() {
   const [selectedTabId, setSelectedTabId] = useState<number | undefined>(undefined);
   const [displayInfo, setDisplayInfo] = useState(() => detectDisplayProfile());
   const [recordingKey, setRecordingKey] = useState<keyof KeybindConfig | null>(null);
-  const [newRemapSource, setNewRemapSource] = useState('');
-  const [newRemapTarget, setNewRemapTarget] = useState('PageUp');
 
   const catalog = useMemo(() => getAllCatalogAircraft(), []);
   const [searchQuery, setSearchQuery] = useState('');
@@ -570,83 +565,20 @@ export function App() {
                   </div>
                 );
               })}
+            </div>
 
-              {settings.simKeyTranslatorEnabled && (
-                <details style="margin-top:4px">
-                  <summary style="cursor:pointer;font-size:11px;font-weight:700;color:var(--muted)">
-                    Active Sim Key Translations (
-                    {
-                      Object.keys(
-                        resolveEffectiveSimRemaps(
-                          settings.keyboardOsProfile,
-                          settings.macKeyboardType,
-                          settings.simKeyRemaps
-                        )
-                      ).length
-                    }
-                    )
-                  </summary>
-                  <div class="field-col" style="margin-top:6px;gap:4px">
-                    {Object.entries(
-                      resolveEffectiveSimRemaps(
-                        settings.keyboardOsProfile,
-                        settings.macKeyboardType,
-                        settings.simKeyRemaps
-                      )
-                    ).map(([src, dst]) => (
-                      <div class="field-row" key={src} style="font-size:10px">
-                        <span>
-                          <code>{formatComboForOs(src, effectiveOs)}</code> → <strong>{dst}</strong>
-                        </span>
-                        {settings.simKeyRemaps[src] !== undefined && (
-                          <button
-                            type="button"
-                            class="chip-btn"
-                            onClick={() => {
-                              const next = { ...settings.simKeyRemaps };
-                              delete next[src];
-                              patchExt({ simKeyRemaps: next });
-                            }}
-                          >
-                            Reset
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                    <div class="field-row" style="margin-top:4px">
-                      <input
-                        type="text"
-                        placeholder="e.g. Alt+Q"
-                        style="width:100px"
-                        value={newRemapSource}
-                        onInput={(e) => setNewRemapSource((e.target as HTMLInputElement).value)}
-                      />
-                      <select
-                        value={newRemapTarget}
-                        onChange={(e) => setNewRemapTarget((e.target as HTMLSelectElement).value)}
-                      >
-                        {Object.keys(SIM_TARGET_KEYS).map((k) => (
-                          <option key={k} value={k}>
-                            {k}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        class="chip-btn"
-                        onClick={() => {
-                          const norm = normalizeComboString(newRemapSource);
-                          if (!norm) return;
-                          patchExt({ simKeyRemaps: { ...settings.simKeyRemaps, [norm]: newRemapTarget } });
-                          setNewRemapSource('');
-                        }}
-                      >
-                        Add
-                      </button>
-                    </div>
-                  </div>
-                </details>
-              )}
+            <div class="panel-card panel-span-full">
+              <div class="section-heading">Keystroke Translator &amp; Default Flight Preset</div>
+              <KeystrokeEditor
+                enabled={settings.simKeyTranslatorEnabled}
+                osProfile={settings.keyboardOsProfile}
+                effectiveOs={effectiveOs}
+                macKeyboardType={settings.macKeyboardType}
+                simKeyRemaps={settings.simKeyRemaps}
+                extensionKeybindings={settings.keybindings}
+                onToggleEnabled={(enabled) => patchExt({ simKeyTranslatorEnabled: enabled })}
+                onChangeRemaps={(nextRemaps) => patchExt({ simKeyRemaps: nextRemaps })}
+              />
             </div>
 
             <div class="panel-card">

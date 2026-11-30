@@ -3,6 +3,7 @@ import { resolveEffectiveOs } from '../core/keyboard-translator';
 import { REALISM_OPTION_GROUPS, REALISM_OPTION_META } from '../modules/realism-pack';
 import { detectDisplayProfile } from '../shared/display-calibrator';
 import { HelpLabel, SETTING_TIPS } from '../shared/help-tip';
+import { KeystrokeEditor } from '../shared/keystroke-editor';
 import {
   focusGeoFSTab,
   getOpenGeoFSTabs,
@@ -58,12 +59,12 @@ export function App() {
     typeof window !== 'undefined' &&
     (new URLSearchParams(window.location.search).get('mode') === 'tab' || window.innerWidth >= 720);
 
-  const [panelTab, setActiveTab] = useState<'ap-pp' | 'radar' | 'efb' | 'realism' | 'diag'>(() => {
+  const [panelTab, setActiveTab] = useState<'ap-pp' | 'radar' | 'efb' | 'realism' | 'keys' | 'diag'>(() => {
     try {
       const qTab = new URLSearchParams(window.location.search).get('tab');
-      if (qTab === 'ap-pp' || qTab === 'radar' || qTab === 'efb' || qTab === 'realism' || qTab === 'diag') return qTab;
+      if (qTab === 'ap-pp' || qTab === 'radar' || qTab === 'efb' || qTab === 'realism' || qTab === 'keys' || qTab === 'diag') return qTab;
       const saved = localStorage.getItem('geofs_ext_sidepanel_tab');
-      return saved === 'radar' || saved === 'efb' || saved === 'realism' || saved === 'diag' ? saved : 'ap-pp';
+      return saved === 'radar' || saved === 'efb' || saved === 'realism' || saved === 'keys' || saved === 'diag' ? saved : 'ap-pp';
     } catch {
       return 'ap-pp';
     }
@@ -76,7 +77,7 @@ export function App() {
     }
   }, [panelTab]);
 
-  const openPopOutTab = (targetTab: 'ap-pp' | 'radar' | 'efb' | 'realism' | 'diag' = panelTab) => {
+  const openPopOutTab = (targetTab: 'ap-pp' | 'radar' | 'efb' | 'realism' | 'keys' | 'diag' = panelTab) => {
     const rel = `sidepanel/index.html?tab=${targetTab}&mode=tab`;
     if (typeof chrome !== 'undefined' && chrome.tabs?.create && chrome.runtime?.getURL) {
       chrome.tabs.create({ url: chrome.runtime.getURL(rel) });
@@ -341,6 +342,13 @@ export function App() {
         </button>
         <button
           type="button"
+          class={`tab-btn ${panelTab === 'keys' ? 'active' : ''}`}
+          onClick={() => setActiveTab('keys')}
+        >
+          Keys
+        </button>
+        <button
+          type="button"
           class={`tab-btn ${panelTab === 'diag' ? 'active' : ''}`}
           onClick={() => setActiveTab('diag')}
         >
@@ -458,8 +466,24 @@ export function App() {
         </>
       )}
 
+      {panelTab === 'keys' && (
+        <div class="panel-card">
+          <div class="section-heading">Keystroke Translator ({effectiveOs.toUpperCase()})</div>
+          <KeystrokeEditor
+            enabled={settings.simKeyTranslatorEnabled}
+            osProfile={settings.keyboardOsProfile}
+            effectiveOs={effectiveOs}
+            macKeyboardType={settings.macKeyboardType}
+            simKeyRemaps={settings.simKeyRemaps}
+            extensionKeybindings={settings.keybindings}
+            onToggleEnabled={(enabled) => patchExt({ simKeyTranslatorEnabled: enabled })}
+            onChangeRemaps={(nextRemaps) => patchExt({ simKeyRemaps: nextRemaps })}
+          />
+        </div>
+      )}
+
       {panelTab === 'diag' && (
-        <>
+        <div class="panel-grid-2">
           <div class="panel-card">
         <div class="section-heading">Autothrottle &amp; Boost</div>
         <div class="field-row">
@@ -548,7 +572,7 @@ export function App() {
         </div>
       </div>
 
-        </>
+        </div>
       )}
 
       {panelTab === 'realism' && (
