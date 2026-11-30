@@ -2,7 +2,7 @@
 
 [English](readme.md) · [参与贡献](contributing.zh-cn.md) · [路线图](docs/roadmap.md) · [更新日志](changelog.md) · [安全政策](security.md) · [MIT 许可证](license)
 
-![版本](https://img.shields.io/badge/Version-v0.3.0-blue?style=flat-square)
+![版本](https://img.shields.io/badge/Version-v0.4.0-blue?style=flat-square)
 
 这款 Manifest V3 扩展为 GeoFS 3.9 和 4.0 提供 AP++、自动油门、驾驶舱仪表、检查单、燃油管理、雷达、推回和着陆记录。不同飞机可用的控制项有所区别。实际飞行的验证进度见 [V4 测试记录](docs/live-v4-status.md)。
 

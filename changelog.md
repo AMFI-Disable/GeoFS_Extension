@@ -7,62 +7,37 @@
 
 ## [Unreleased]
 
+---
+
+## [0.4.0] - 2026-11-30
+
 ### Added
 
-- Added **Apple Studio Display 5K** (`5120×2880` / `2560×1440 @ 2x` and scaled Retina desktop modes) automatic detection and `1.18×` HUD/UI scaling preset (`studio-display`) across `src/shared/display-calibrator.ts`, Popup, Options, and Side Panel.
-- Added a full-featured **Keystroke Translator Manager** (`src/shared/keystroke-editor.tsx`) in both Options and a dedicated Side Panel **Keys** tab, with category filtering, Press-to-Record rebinding, collision warnings, per-row enable/disable/reset, custom mapping creation, and one-click **Reset All to Defaults**.
-- Added [`tests/proactive-coordination.test.ts`](tests/proactive-coordination.test.ts) verifying AP++ default enablement, `autopilot-pp`/`autothrottle` mutual exclusion, Flight Mode presets, `sim:action` fuel controls, and `sim:touchdown` disengagement.
-- Added a zero-clutter **Advisory Banner** (`src/sidepanel/advisory-banner.tsx`) surfacing prioritized active alerts (Emergency QRH, AP++ Envelope Protection, Low Fuel + 100% Refuel, Checklist Gates, and Touchdown Grade), a **Cockpit Quick Actions** bar (`sendSimAction`), and one-click **Flight Mode Presets** (`Standard`, `Airliner IFR`, `Casual`) in Popup and Options.
-- Added one-click **Apply Full Flight Plan** in `SimBriefCard` syncing LNAV route, cruise altitude, block fuel kg (`FuelSimulatorModule`), and EFB destination ICAO simultaneously, plus `sim:touchdown` AP++ handoff and `landing:recorded` telemetry coordination.
-- Enabled **AP++** (`autopilot-pp`) as the default autopilot/autothrottle suite with automatic mutual exclusion against standalone `autothrottle`, memoized Side Panel components (`preact/compat`), visibility-aware Radar polling, and aircraft-aware adaptive AP++ controls (`VR`/`Vne` badges, rotorcraft-only `Hover Mode`).
-- Added [`tests/keystroke-display.test.ts`](tests/keystroke-display.test.ts) verifying Apple Studio Display detection, every default flight and MacBook keystroke mapping, `keydown`/`keypress`/`keyup` suppression, editable-field immunity, and blur key-release safety.
+- Graduated **AP++** out of beta and enabled it as the default autopilot/autothrottle suite with automatic mutual exclusion against standalone `autothrottle`, bidirectional `NativeAutopilotSync` across `HDG`, `SPD`/`Mach`, `ALT`, `V/S`, and `NAV` (`geofs.flightPlan` & `selectedWaypoint`), `LOC` localizer tracking, and smooth `KTS ↔ Mach` conversion.
+- Added free live GeoFS + global **ADS-B** radar (`src/sidepanel/radar-panel.tsx`, `src/shared/global-traffic.ts`) with popout tab support, callsign watchlist, and visibility-aware polling.
+- Added **EFB Side Panel** (`src/sidepanel/efb-panel.tsx`) with **SimBrief OFP** integration, one-click **Apply Full Flight Plan** (syncing LNAV route, cruise altitude, block fuel kg, and EFB destination ICAO), FAA airport charts, runway crosswind calculator, and Career Jobs.
+- Added **Pushback Tug**, **Pre-Flight Walkaround** (`Alt+W`), **Shortcut Cheatsheet Overlay** (`?`), **AP++ LNAV** route arc backup, and automatic **Immersive Airports** detection.
+- Added **Apple Studio Display 5K** (`5120×2880` / `2560×1440 @ 2x` and scaled Retina modes) automatic detection and `1.18×` HUD/UI scaling preset (`studio-display`).
+- Added a full-featured **Keystroke Translator Manager** (`src/shared/keystroke-editor.tsx`) in Options and a dedicated Side Panel **Keys** tab with category filtering, Press-to-Record rebinding, collision warnings, per-row enable/disable/reset, and one-click **Reset All to Defaults**.
+- Added a zero-clutter **Advisory Banner** (`src/sidepanel/advisory-banner.tsx`), a **Cockpit Quick Actions** bar (`sendSimAction`), one-click **Flight Mode Presets** (`Standard`, `Airliner IFR`, `Casual`), and aircraft-aware adaptive AP++ controls (`VR`/`Vne` badges, rotorcraft-only `Hover Mode`).
+- Added unit test suites [`tests/autopilot-pp.test.ts`](tests/autopilot-pp.test.ts), [`tests/phase3-features.test.ts`](tests/phase3-features.test.ts), [`tests/keystroke-display.test.ts`](tests/keystroke-display.test.ts), and [`tests/proactive-coordination.test.ts`](tests/proactive-coordination.test.ts).
 
 ### Changed
 
-- Redesigned the separate Side Panel (`sidepanel/index.html?mode=tab`), Options page, AP++, EFB, and Radar layouts with responsive multi-column grids (`.panel-grid-2`, `.panel-grid-3`, `.radar-workspace`), sticky header/tab bars, tabular numerals, and Retina desktop optimizations (`src/shared/styles.css`).
-- Refined panel typography (`13px` base / `14px` on Studio Display), consistent button and stepper sizing (`.stepper-group`, `.stepper-btn`, `.btn-sm`, `.chip-btn`), stretched equal-height grid cards, clear control labels across AP++, EFB, and Radar, and modularized `src/sidepanel/app.tsx` into `panel-header.tsx`, `telemetry-strip.tsx`, `simbrief-card.tsx`, `realism-panel.tsx`, and `diag-panel.tsx`.
-- Overhauled `KeyboardTranslator` (`src/core/keyboard-translator.ts`) with a comprehensive cross-OS `DEFAULT_FLIGHT_REMAPS` preset (`Shift+W/S/X/Z/R/A/D/Q/E/G/B/Space/K/V/P/M`), capture-phase `keydown`/`keypress`/`keyup` suppression, re-entrancy guards, and text-field/`contenteditable` immunity so it runs reliably alongside **GeoFS Default Keystrokes** enabled.
+- Redesigned the separate Side Panel (`sidepanel/index.html?mode=tab`), Options page, AP++, EFB, and Radar layouts with responsive multi-column grids, sticky header/tab bars, refined typography, consistent button/stepper sizing, tabular numerals, memoized components (`preact/compat`), and modularized Side Panel architecture (`panel-header.tsx`, `telemetry-strip.tsx`, `simbrief-card.tsx`, `realism-panel.tsx`, `diag-panel.tsx`).
+- Overhauled `KeyboardTranslator` (`src/core/keyboard-translator.ts`) with a cross-OS `DEFAULT_FLIGHT_REMAPS` preset (`Shift+W/S/X/Z/R/A/D/Q/E/G/B/Space/K/V/P/M`), capture-phase `keydown`/`keypress`/`keyup` suppression, re-entrancy guards, and editable-field immunity so it runs reliably alongside **GeoFS Default Keystrokes** enabled.
+- Replaced 60 Hz `.geofs-autopilot-bar` DOM polling with a debounced `MutationObserver` in `AnchorManager`, added `updateIntervalMs` module throttling and hidden-tab `TelemetryBus` gating, disabled idle `LightingShaderController` Cesium stages, scoped `z-index` tiers (`10000–10600`), unified `sim:*` lifecycle events, and added priority keyboard interception in `KeybindManager`.
+- Migrated default extension keybindings from `Shift+` to `Alt+` (`Alt+A`, `Alt+O`, `Alt+H`, `Alt+F`, `Alt+C`, `Alt+L`, `Alt+Y`, `Alt+W`) to avoid conflicts with native GeoFS controls, harmonized the GeoFS palette across all UI surfaces, and updated `.github/workflows/release.yml` to Node 22 / `actions/checkout@v7` / `softprops/action-gh-release@v3`.
 
 ### Fixed
 
-- Added a 5-error per-module circuit breaker (`ModuleManager`), `pagehide` teardown cleanup, reference-counted throttle-axis suppression (`SimAdapter.acquireThrottleAxisSuppression`), blur/visibility key-release guards, and removed the `geofs.autopilot.turnOff` monkey-patch in favor of telemetry transition observation.
-- Overhauled **AP++** (`src/modules/autopilot-pp/`) to own all flight control axes directly via closed-loop PIDs with bumpless integrator seeding, airspeed gain scheduling, and category-aware aircraft limits (`controller.ts`), eliminating native `geofs.autopilot` conflicts that broke `SPD` throttle control and stalled `HDG` changes.
-
-### Changed
-
-- Replaced 60 Hz `.geofs-autopilot-bar` DOM polling with a debounced `MutationObserver` in `AnchorManager`, added `updateIntervalMs` module throttling and hidden-tab `TelemetryBus` gating, disabled idle `LightingShaderController` Cesium stages, switched the Side Panel to push-first sync, scoped `z-index` tiers (`10000–10600`), unified `sim:*` lifecycle events, and added priority keyboard interception in `KeybindManager`.
-- Fixed `SimAdapter.setThrottle` to always synchronize `controls.throttle`, `rawThrottle`, `manipulatorSetters.setThrottle`, and multi-engine throttle channels, and added `SimAdapter.setFlightControls` and `SimAdapter.getNativeFlightPlan`.
-- Applied small manual fuel changes to the simulator rigid body immediately. Verified the 100% to 10% change and restoration on a parked Piper Cub in live GeoFS V4.
-
-### Added
-
-- Graduated **AP++** out of beta (`src/modules/autopilot-pp/`, `src/sidepanel/ap-pp-panel.tsx`, `src/shared/settings-store.ts`), removing all beta indicators and adding bidirectional synchronization (`NativeAutopilotSync`) across `HDG`, `SPD`/`Mach`, `ALT`, `V/S`, and `NAV` (`geofs.flightPlan` & `selectedWaypoint`) without echo loops or native autopilot fights.
-- Implemented `LOC` localizer course-deviation tracking, smooth `KTS ↔ Mach` target conversion at current altitude, and smart mode activation when setting targets from `OFF` in **AP++**.
-- Added closed-loop flight-dynamics tests in [`tests/autopilot-pp.test.ts`](tests/autopilot-pp.test.ts) covering `SPD` (KIAS/Mach), `HDG`, `NAV`, `ALT`, `V/S` capture, and GA envelope limits across GeoFS V3.9 and V4.0.
+- Overhauled **AP++** (`src/modules/autopilot-pp/`) to own all flight control axes directly via closed-loop PIDs with bumpless integrator seeding, airspeed gain scheduling, category-aware aircraft limits, `sim:touchdown` disengagement, and engine/control-failure autoland inhibition.
+- Added a 5-error per-module circuit breaker (`ModuleManager`), `pagehide` teardown cleanup, reference-counted throttle-axis suppression (`SimAdapter.acquireThrottleAxisSuppression`), blur/visibility key-release guards, and `SimAdapter.setThrottle` multi-engine synchronization.
+- Fixed `fetchSimBriefOfp` (`userid=` vs `username=`) with request timeouts, hardened `WalkaroundController` and `PushbackController` edge cases, applied manual fuel changes to the simulator rigid body immediately, and improved Chromium discovery in `tests/e2e/run-e2e.mjs`.
 
 ### Documentation
 
-- Added Simplified Chinese project and contribution guides and bilingual feedback templates.
-
-
-### Added
-
-- Added free live GeoFS + global **ADS-B** radar (`src/sidepanel/radar-panel.tsx`, `src/shared/global-traffic.ts`) with popout tab support and callsign watchlist.
-- Added **EFB Side Panel** (`src/sidepanel/efb-panel.tsx`) with **SimBrief OFP** integration, FAA airport charts, runway crosswind calculator, and Career Jobs.
-- Added **Pushback Tug**, **Pre-Flight Walkaround** (`Alt+W`), **Shortcut Cheatsheet Overlay** (`?`), **AP++ LNAV** route arc backup, and automatic **Immersive Airports** detection.
-- Added unit test suite [`tests/phase3-features.test.ts`](tests/phase3-features.test.ts) covering SimBrief, ADS-B/relay traffic, airport charts, career jobs, semver update checks, pushback, walkaround, and Immersive Airports detection.
-
-### Changed
-
-- Restored the Star History chart section in `readme.md` and `website/src/main.ts`, updated `.github/workflows/release.yml` to use `actions/checkout@v7`, `actions/setup-node@v7`, and `softprops/action-gh-release@v3`, and tracked live V4 verification checks in `docs/live-v4-status.md` and `docs/todo.md`.
-- Migrated default extension keybindings from `Shift+` to `Alt+` (`Alt+A`, `Alt+O`, `Alt+H`, `Alt+F`, `Alt+C`, `Alt+L`, `Alt+Y`, `Alt+W`) to avoid conflicts with native GeoFS controls, and harmonized the GeoFS palette across all UI surfaces.
-
-### Fixed
-
-- Fixed `fetchSimBriefOfp` to pass `userid=` for numeric Pilot IDs (and `username=` for string usernames) and added request timeouts across external API fetches.
-- Fixed `WalkaroundController` to ignore modifier combos (`Alt`/`Ctrl`/`Meta`) in its key handler and restore the saved camera definition position on exit.
-- Fixed `PushbackController.setMode` to guard against airborne, high-speed, paused, or crashed activation.
-- Improved Chromium executable discovery in `tests/e2e/run-e2e.mjs`.
+- Added Simplified Chinese project and contribution guides (`readme.zh-cn.md`) and bilingual feedback templates.
 
 ---
 
