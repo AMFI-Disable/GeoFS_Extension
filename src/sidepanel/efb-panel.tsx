@@ -101,51 +101,53 @@ export function EfbPanel({ ownCallsign }: EfbPanelProps) {
   return (
     <div class="panel-grid-3">
       {/* 1. Career & Random Flight Jobs */}
-      <div class="panel-card" style="padding:8px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <span class="section-heading" style="margin:0;">Pilot Career &amp; Jobs</span>
+      <div class="panel-card">
+        <div class="card-header">
+          <span class="section-heading">Pilot Career &amp; Jobs</span>
           <span class="badge badge--ok">{getPilotRank(career.xp)} · {career.xp.toLocaleString()} XP</span>
         </div>
         {career.activeJob ? (
-          <div style="font-size:11px;display:flex;flex-direction:column;gap:4px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div class="field-col">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
               <strong>{career.activeJob.origin} → {career.activeJob.destination}</strong>
               <span class="badge">{career.activeJob.jobType}</span>
             </div>
             <div class="muted-hint">
               {career.activeJob.distanceNm} NM · Payload {career.activeJob.payloadKg.toLocaleString()} kg · Base +{career.activeJob.rewardXp} XP
             </div>
-            <div style="display:flex;gap:4px;margin-top:2px;">
-              <button type="button" class="btn-sm" onClick={() => void handleCompleteJob()}>
+            <div class="chip-group">
+              <button type="button" class="btn-sm btn-accent" onClick={() => void handleCompleteJob()}>
                 Complete &amp; Claim XP
               </button>
               <button type="button" class="chip-btn" onClick={handleNewJob}>
-                Reroll
+                Reroll Job
               </button>
             </div>
           </div>
         ) : (
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <span class="muted-hint" style="font-size:11px;">Completed: {career.completedCount} flights</span>
+          <div class="field-row">
+            <span class="muted-hint">Completed: {career.completedCount} flights</span>
             <button type="button" class="btn-sm" onClick={handleNewJob}>
               Generate Flight Job
             </button>
           </div>
         )}
-        {jobMsg && <div style="font-size:10.5px;color:var(--accent-strong);margin-top:4px;font-weight:700;">{jobMsg}</div>}
+        {jobMsg && <div class="muted-hint" style="color:var(--accent-strong);font-weight:700">{jobMsg}</div>}
       </div>
 
       {/* 2. Free Airport Charts & Crosswind Calculator */}
-      <div class="panel-card" style="padding:8px;">
-        <div class="section-heading">Airport Charts &amp; Crosswind</div>
-        <div style="display:flex;gap:6px;margin-bottom:6px;">
+      <div class="panel-card">
+        <div class="card-header">
+          <span class="section-heading">Airport Charts &amp; Crosswind</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
           <input
             type="text"
             maxLength={4}
             placeholder="ICAO (e.g. KSFO)"
             value={icao}
             onInput={(e) => setIcao((e.target as HTMLInputElement).value.toUpperCase())}
-            style="width:90px;text-transform:uppercase;font-weight:700;"
+            style="width:92px;text-transform:uppercase;font-weight:700"
           />
           <button type="button" class="btn-sm" onClick={() => void handleLoadCharts()}>
             FAA Charts
@@ -155,62 +157,62 @@ export function EfbPanel({ ownCallsign }: EfbPanelProps) {
             target="_blank"
             rel="noreferrer"
             class="chip-btn"
-            style="text-decoration:none;display:inline-flex;align-items:center;"
+            style="text-decoration:none"
           >
             SkyVector ↗
           </a>
         </div>
-        {chartStatus && <div class="muted-hint" style="font-size:10.5px;margin-bottom:4px;">{chartStatus}</div>}
+        {chartStatus && <div class="muted-hint">{chartStatus}</div>}
         {charts.length > 0 && (
-          <div style="max-height:110px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;margin-bottom:6px;">
+          <div style="max-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:4px">
             {charts.map((c, idx) => (
               <a
                 key={idx}
                 href={c.pdfUrl}
                 target="_blank"
                 rel="noreferrer"
-                style="display:flex;justify-content:space-between;font-size:10.5px;padding:3px 6px;border-radius:4px;background:var(--surface-alt);color:var(--info);text-decoration:none;"
+                style="display:flex;justify-content:space-between;font-size:11.5px;padding:4px 8px;border-radius:4px;background:var(--surface-alt);color:var(--info);text-decoration:none"
               >
                 <span>{c.chartName}</span>
-                <span style="color:var(--muted);">{c.chartCode} ↗</span>
+                <span style="color:var(--muted)">{c.chartCode} ↗</span>
               </a>
             ))}
           </div>
         )}
-        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:4px;font-size:10px;">
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:11px">
           <label>
             RWY HDG
-            <input type="number" min={0} max={360} value={rwyHdg} onInput={(e) => setRwyHdg(Number((e.target as HTMLInputElement).value) || 0)} style="width:100%;" />
+            <input type="number" min={0} max={360} value={rwyHdg} onInput={(e) => setRwyHdg(Number((e.target as HTMLInputElement).value) || 0)} style="width:100%" />
           </label>
           <label>
             WIND DIR
-            <input type="number" min={0} max={360} value={windDir} onInput={(e) => setWindDir(Number((e.target as HTMLInputElement).value) || 0)} style="width:100%;" />
+            <input type="number" min={0} max={360} value={windDir} onInput={(e) => setWindDir(Number((e.target as HTMLInputElement).value) || 0)} style="width:100%" />
           </label>
           <label>
             WIND KTS
-            <input type="number" min={0} max={120} value={windSpd} onInput={(e) => setWindSpd(Number((e.target as HTMLInputElement).value) || 0)} style="width:100%;" />
+            <input type="number" min={0} max={120} value={windSpd} onInput={(e) => setWindSpd(Number((e.target as HTMLInputElement).value) || 0)} style="width:100%" />
           </label>
         </div>
-        <div style="margin-top:5px;font-size:11px;display:flex;justify-content:space-between;">
+        <div class="field-row">
           <span>{wind.headwindKts >= 0 ? `Headwind: ${wind.headwindKts} kt` : `Tailwind: ${Math.abs(wind.headwindKts)} kt`}</span>
-          <span style={`font-weight:700;color:${wind.crosswindKts > 15 ? 'var(--warn)' : 'var(--info)'};`}>
+          <span style={`font-weight:700;color:${wind.crosswindKts > 15 ? 'var(--warn)' : 'var(--info)'}`}>
             X-Wind: {wind.crosswindKts} kt ({wind.side})
           </span>
         </div>
       </div>
 
       {/* 3. ATC Frequency & Quick Readbacks */}
-      <div class="panel-card" style="padding:8px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <span class="section-heading" style="margin:0;">ATC VHF Radio &amp; Readbacks</span>
+      <div class="panel-card">
+        <div class="card-header">
+          <span class="section-heading">ATC VHF Radio &amp; Readbacks</span>
           <input
             type="text"
             value={freq}
             onInput={(e) => setFreq((e.target as HTMLInputElement).value)}
-            style="width:76px;font-family:monospace;font-weight:700;text-align:center;"
+            style="width:84px;font-family:monospace;font-weight:700;text-align:center"
           />
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:4px;">
+        <div class="chip-group">
           {ATC_TEMPLATES.map((tpl) => (
             <button
               key={tpl.label}
@@ -222,7 +224,7 @@ export function EfbPanel({ ownCallsign }: EfbPanelProps) {
             </button>
           ))}
         </div>
-        {copiedMsg && <div style="font-size:10.5px;color:var(--info);margin-top:4px;">{copiedMsg}</div>}
+        {copiedMsg && <div class="muted-hint" style="color:var(--info)">{copiedMsg}</div>}
       </div>
     </div>
   );

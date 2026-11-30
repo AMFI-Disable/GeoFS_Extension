@@ -314,16 +314,15 @@ export function RadarPanel({
 
   return (
     <div class={fullTab ? 'radar-workspace' : undefined} style={fullTab ? undefined : 'display:flex;flex-direction:column;gap:8px;'}>
-      <div class="panel-card" style="padding:8px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:4px;flex-wrap:wrap;">
-          <span class="section-heading" style="margin:0;">Global ATC Radar</span>
-          <div style="display:flex;gap:3px;align-items:center;flex-wrap:wrap;">
+      <div class="panel-card">
+        <div class="card-header">
+          <span class="section-heading">Global ATC Radar</span>
+          <div class="chip-group">
             {RANGES_NM.map((r) => (
               <button
                 key={r}
                 type="button"
                 class={`chip-btn ${rangeNm === r ? 'active' : ''}`}
-                style="padding:2px 5px;font-size:10px;"
                 onClick={() => setRangeNm(r)}
               >
                 {r}
@@ -332,7 +331,6 @@ export function RadarPanel({
             <button
               type="button"
               class={`chip-btn ${projected.useHdgUp ? 'active' : ''}`}
-              style="padding:2px 5px;font-size:10px;"
               onClick={() => setHdgUp((v) => !v)}
             >
               {projected.useHdgUp ? 'HDG' : 'N-UP'}
@@ -341,7 +339,6 @@ export function RadarPanel({
               <button
                 type="button"
                 class="chip-btn"
-                style="padding:2px 5px;font-size:10px;"
                 title="Open full-screen ATC Radar tab"
                 onClick={onPopOut}
               >
@@ -352,14 +349,13 @@ export function RadarPanel({
         </div>
 
         {/* Traffic Source & World Hub Selector */}
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:6px;">
-          <div style="display:flex;gap:3px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+          <div class="chip-group">
             {(['both', 'geofs', 'adsb'] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 class={`chip-btn ${sourceMode === m ? 'active' : ''}`}
-                style="padding:2px 6px;font-size:10px;"
                 onClick={() => setSourceMode(m)}
               >
                 {m === 'both' ? 'Both' : m === 'geofs' ? 'GeoFS MP' : 'Real ADS-B'}

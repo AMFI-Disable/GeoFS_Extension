@@ -239,27 +239,27 @@ export function App() {
       </div>
 
       {panelTab === 'ap-pp' && (
-        <div class="field-col" style="gap:12px">
-          <ApPpPanel
-            enabled={Boolean(settings.modules['autopilot-pp'])}
-            snapshot={live?.apPp}
-            tabId={activeTab?.id}
-            onEnable={() => {
-              const nextModules = { ...settings.modules, 'autopilot-pp': true, autothrottle: false };
-              setSettings((prev) => ({ ...prev, modules: nextModules }));
-              void saveExtensionPatch({ modules: nextModules }).then(setSettings);
-            }}
-          />
-          <SimBriefCard
-            simbriefUser={simbriefUser}
-            simbriefOfp={simbriefOfp}
-            simbriefStatus={simbriefStatus}
-            activeTabId={activeTab?.id}
-            onUserChange={setSimbriefUser}
-            onOfpChange={setSimbriefOfp}
-            onStatusChange={setSimbriefStatus}
-          />
-        </div>
+        <ApPpPanel
+          enabled={Boolean(settings.modules['autopilot-pp'])}
+          snapshot={live?.apPp}
+          tabId={activeTab?.id}
+          onEnable={() => {
+            const nextModules = { ...settings.modules, 'autopilot-pp': true, autothrottle: false };
+            setSettings((prev) => ({ ...prev, modules: nextModules }));
+            void saveExtensionPatch({ modules: nextModules }).then(setSettings);
+          }}
+          extraCard={
+            <SimBriefCard
+              simbriefUser={simbriefUser}
+              simbriefOfp={simbriefOfp}
+              simbriefStatus={simbriefStatus}
+              activeTabId={activeTab?.id}
+              onUserChange={setSimbriefUser}
+              onOfpChange={setSimbriefOfp}
+              onStatusChange={setSimbriefStatus}
+            />
+          }
+        />
       )}
 
       {panelTab === 'radar' && (
