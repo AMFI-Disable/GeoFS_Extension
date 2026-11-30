@@ -139,6 +139,11 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    const resolved = settings.calibratorPreset === 'auto' ? displayInfo.preset : settings.calibratorPreset;
+    document.documentElement.dataset.displayPreset = resolved;
+  }, [settings.calibratorPreset, displayInfo.preset]);
+
+  useEffect(() => {
     void loadSplitSettings().then(setSettings);
     void loadLogbook().then(setLogbook);
     void getCachedUpdateInfo().then(setUpdateInfo);
@@ -445,6 +450,7 @@ export function App() {
                   <option value="auto">
                     Auto · {displayInfo.label} ({displayInfo.resolution})
                   </option>
+                  <option value="studio-display">Manual: Apple Studio Display 5K (1.18x)</option>
                   <option value="1080p">Manual: 1080p FHD (1.0x)</option>
                   <option value="1440p">Manual: 1440p QHD (1.1x)</option>
                   <option value="4k">Manual: 4K UHD (1.35x)</option>

@@ -235,6 +235,7 @@ export function App() {
                 }}
               >
                 <option value="auto">Auto · {detectDisplayProfile().label}</option>
+                <option value="studio-display">Apple Studio Display 5K (1.18x)</option>
                 <option value="1080p">1080p FHD (1.0x)</option>
                 <option value="1440p">1440p QHD (1.1x)</option>
                 <option value="4k">4K UHD (1.35x)</option>

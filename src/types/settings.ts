@@ -7,7 +7,7 @@ export const LEGACY_SETTINGS_KEY = 'geofs_ext_settings';
 export const LOGBOOK_KEY = 'geofs_ext_logbook';
 
 export type ThemeMode = 'auto' | 'dark' | 'light';
-export type CalibratorPreset = 'auto' | '1080p' | '1440p' | '4k' | 'ultrawide' | 'laptop';
+export type CalibratorPreset = 'auto' | '1080p' | '1440p' | '4k' | 'studio-display' | 'ultrawide' | 'laptop';
 export type ImageryProviderMode = 'native' | 'esri' | 'bing' | 'osm' | 'custom';
 export type OpSyncPolicy = 'ask' | 'allow' | 'never';
 export type FpvResolutionMode = 'auto' | 'hires' | 'lowres';
@@ -301,7 +301,7 @@ export function mergeSettings(
     themeMode: pickEnum(combined.themeMode, ['auto', 'dark', 'light'] as const, DEFAULT_EXTENSION_CONFIG.themeMode),
     calibratorPreset: pickEnum(
       combined.calibratorPreset,
-      ['auto', '1080p', '1440p', '4k', 'ultrawide', 'laptop'] as const,
+      ['auto', '1080p', '1440p', '4k', 'studio-display', 'ultrawide', 'laptop'] as const,
       DEFAULT_EXTENSION_CONFIG.calibratorPreset
     ),
     imageryProvider: pickEnum(

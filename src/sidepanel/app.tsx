@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { resolveEffectiveOs } from '../core/keyboard-translator';
 import { REALISM_OPTION_GROUPS, REALISM_OPTION_META } from '../modules/realism-pack';
+import { detectDisplayProfile } from '../shared/display-calibrator';
 import { HelpLabel, SETTING_TIPS } from '../shared/help-tip';
 import {
   focusGeoFSTab,
@@ -140,6 +141,19 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = settings.themeMode;
   }, [settings.themeMode]);
+
+  const [displayInfo, setDisplayInfo] = useState(() => detectDisplayProfile());
+  useEffect(() => {
+    const onResize = () => setDisplayInfo(detectDisplayProfile());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const effectiveDisplayPreset =
+    settings.calibratorPreset === 'auto' ? displayInfo.preset : settings.calibratorPreset;
+  useEffect(() => {
+    document.documentElement.dataset.displayPreset = effectiveDisplayPreset;
+  }, [effectiveDisplayPreset]);
 
   const patchExt = (patch: Partial<ExtensionSettings>) => {
     setSettings((prev) => mergeExtensionPatch(prev, patch));

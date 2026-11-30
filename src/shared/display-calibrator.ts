@@ -15,6 +15,7 @@ export const CALIBRATOR_PRESET_SCALES: Record<ResolvedCalibratorPreset, number> 
   '1080p': 1.0,
   '1440p': 1.1,
   '4k': 1.35,
+  'studio-display': 1.18,
   'ultrawide': 1.08,
   'laptop': 0.9
 };
@@ -23,6 +24,7 @@ export const CALIBRATOR_PRESET_LABELS: Record<ResolvedCalibratorPreset, string> 
   '1080p': '1080p FHD',
   '1440p': '1440p QHD',
   '4k': '4K UHD',
+  'studio-display': 'Apple Studio Display 5K',
   'ultrawide': 'Ultrawide',
   'laptop': 'Laptop'
 };
@@ -41,8 +43,19 @@ export function detectDisplayProfile(win: {
   const aspect = screenH > 0 ? screenW / screenH : 16 / 9;
   const isExtended = Boolean(win?.screen?.isExtended);
 
+  // Apple Studio Display 5K Retina (27" 16:9: 5120x2880 native / 2560x1440 @ 2x, plus scaled 2x Retina desktop modes)
+  const isStudioDisplay =
+    dpr >= 1.9 &&
+    aspect >= 1.7 &&
+    aspect <= 1.85 &&
+    ((physW >= 5000 && physH >= 2800) ||
+      (screenW === 2560 && screenH === 1440) ||
+      (screenW >= 2048 && screenW <= 3200 && physW >= 4096));
+
   let preset: ResolvedCalibratorPreset = '1080p';
-  if (aspect >= 2.05) {
+  if (isStudioDisplay) {
+    preset = 'studio-display';
+  } else if (aspect >= 2.05) {
     preset = 'ultrawide';
   } else if (screenW >= 3000 || (physW >= 3600 && dpr <= 1.5)) {
     preset = '4k';
@@ -52,9 +65,20 @@ export function detectDisplayProfile(win: {
     preset = 'laptop';
   }
 
-  const isExternalLike = isExtended || (screenW >= 1920 && dpr <= 1.5) || preset === 'ultrawide' || preset === '4k';
+  const isExternalLike =
+    isStudioDisplay ||
+    isExtended ||
+    (screenW >= 1920 && dpr <= 1.5) ||
+    preset === 'ultrawide' ||
+    preset === '4k';
   const scale = CALIBRATOR_PRESET_SCALES[preset];
-  const displayType = preset === 'laptop' ? 'Laptop' : isExternalLike ? 'External / Desktop' : 'Desktop';
+  const displayType = isStudioDisplay
+    ? 'Retina Desktop'
+    : preset === 'laptop'
+      ? 'Laptop'
+      : isExternalLike
+        ? 'External / Desktop'
+        : 'Desktop';
 
   return {
     preset,
