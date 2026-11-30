@@ -16,6 +16,7 @@
 ### Changed
 
 - Redesigned the separate Side Panel (`sidepanel/index.html?mode=tab`), Options page, AP++, EFB, and Radar layouts with responsive multi-column grids (`.panel-grid-2`, `.panel-grid-3`, `.radar-workspace`), sticky header/tab bars, tabular numerals, and Retina desktop optimizations (`src/shared/styles.css`).
+- Refined panel typography (`13px` base / `14px` on Studio Display), consistent button and stepper sizing (`.stepper-group`, `.stepper-btn`, `.btn-sm`, `.chip-btn`), stretched equal-height grid cards, clear control labels across AP++, EFB, and Radar, and modularized `src/sidepanel/app.tsx` into `panel-header.tsx`, `telemetry-strip.tsx`, `simbrief-card.tsx`, `realism-panel.tsx`, and `diag-panel.tsx`.
 - Overhauled `KeyboardTranslator` (`src/core/keyboard-translator.ts`) with a comprehensive cross-OS `DEFAULT_FLIGHT_REMAPS` preset (`Shift+W/S/X/Z/R/A/D/Q/E/G/B/Space/K/V/P/M`), capture-phase `keydown`/`keypress`/`keyup` suppression, re-entrancy guards, and text-field/`contenteditable` immunity so it runs reliably alongside **GeoFS Default Keystrokes** enabled.
 
 ### Fixed
