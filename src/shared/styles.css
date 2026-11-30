@@ -1153,4 +1153,47 @@ html[data-display-preset="ultrawide"][data-surface="options"] .surface-shell {
   opacity: 0.56;
 }
 
+.advisory-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+}
+
+.advisory-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.advisory-banner--danger {
+  border-color: var(--status-disabled);
+  background: var(--status-disabled-bg);
+  color: var(--status-disabled-fg);
+}
+
+.advisory-banner--warn {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--warn);
+}
+
+.advisory-banner--info {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.12);
+  color: var(--info);
+}
+
+.advisory-banner--ok {
+  border-color: var(--status-active);
+  background: var(--status-active-bg);
+  color: var(--status-active-fg);
+}
+
 

@@ -60,6 +60,7 @@ export interface LiveTelemetrySummary {
   checklistPending?: number;
   apPp?: ApPpSnapshot | null;
   radar?: RadarSnapshot | null;
+  lastLanding?: { vsFpm: number; stars: number; grade: string; timestamp: number } | null;
 }
 
 export interface DiagEntry {

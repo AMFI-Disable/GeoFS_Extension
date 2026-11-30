@@ -22,6 +22,7 @@ import { loadCachedSimBriefOfp, type SimBriefOfp } from '../shared/simbrief';
 import { UpdateBanner } from '../shared/update-banner';
 import { getCachedUpdateInfo, type UpdateInfo } from '../shared/update-checker';
 import { DEFAULT_SETTINGS, type ExtensionSettings, type RealismOptions } from '../types/settings';
+import { AdvisoryBanner } from './advisory-banner';
 import { ApPpPanel } from './ap-pp-panel';
 import { DiagPanel } from './diag-panel';
 import { EfbPanel } from './efb-panel';
@@ -225,6 +226,8 @@ export function App() {
       <UpdateBanner info={updateInfo} />
 
       <TelemetryStrip live={live} opStability={settings.opStability} opSyncPolicy={settings.opSyncPolicy} />
+
+      <AdvisoryBanner live={live} tabId={activeTab?.id} />
 
       <div class="chip-group" aria-label="Cockpit Quick Actions">
         <button
