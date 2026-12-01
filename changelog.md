@@ -9,6 +9,13 @@
 
 ### Added
 
+- **Performance Optimizer (`PerformanceMode`)**: Added opt-in `'off' | 'balanced' | 'max-fps'` rendering optimization (`PerformanceOptimizer`) with automatic Retina `resolutionScale` capping, FPS hysteresis (`< 28` / `> 40` FPS), cruise-altitude terrain LOD adjustment (`maximumScreenSpaceError` above `15,000 ft`), and shadow/FXAA reduction in `max-fps` mode with exact baseline restoration when disabled or unloaded.
+- **Performance Mode Controls**: Added `Performance Mode` selector to Popup, Side Panel, and Options UI.
+
+### Changed
+
+- **Addon Hotpath Optimization**: Throttled `TelemetryBus` to `250 ms` when paused or hidden, gated `SimAdapter.isCrashed()` DOM fallback queries to `250 ms` with cached element references, skipped `collectRadarSnapshot()` when paused or hidden, throttled `FuelSimulator` (`200 ms`), `FailureSimulator` (`500 ms`), and `GateSpawner` (`500 ms`) ticks, dirty-checked HUD/Fuel DOM writes, cached `Autopilot++` native input refs and `InformationDisplay` panel elements, skipped offscreen runway projection when drawers are hidden, hoisted reusable `Cesium.Cartesian3` scratch vectors in `FlightPathVector`, and paused Popup/Options polling while `document.hidden`.
+
 - Added a dedicated, independent **Keyboard Translator** workspace (`src/shared/keyboard-workspace.tsx`, Options tab `2. Keyboard Translator`, Side Panel `Keys` tab, and Popup header shortcut) cataloging all 47 verified native GeoFS V4.0 keyboard actions across 7 categories with search, Press-to-Record rebinding, conflict detection, live `FIRED` feedback, and one-click reset.
 - Added [`tests/keyboard-translator-v4.test.ts`](tests/keyboard-translator-v4.test.ts) verifying all 47 GeoFS V4.0 catalog actions, all 18 native-first default mappings (including macOS Option dead-key glyphs), `Shift`/`Ctrl` modifier-leak protection, native/`Cmd+` passthrough, and conflict detection.
 
