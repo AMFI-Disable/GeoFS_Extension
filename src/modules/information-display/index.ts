@@ -42,6 +42,12 @@ export class InformationDisplayModule implements IModule {
   private rootEl: HTMLDivElement | null = null;
   private unmountTab: (() => void) | null = null;
   private cells = new Map<string, HTMLElement>();
+  private lastText = new Map<string, string>();
+  private lastColor = new Map<string, string>();
+  private tugBtnEl: HTMLButtonElement | null = null;
+  private tugPanelEl: HTMLDivElement | null = null;
+  private metarPanelEl: HTMLDivElement | null = null;
+  private mapPanelEl: HTMLDivElement | null = null;
   private lastAcKey = '';
   private lastKias = 0;
   private trend = '';
@@ -111,10 +117,10 @@ export class InformationDisplayModule implements IModule {
 
     const metarBtn = root.querySelector<HTMLButtonElement>('[data-toggle="metar"]');
     const mapBtn = root.querySelector<HTMLButtonElement>('[data-toggle="minimap"]');
-    const tugBtn = root.querySelector<HTMLButtonElement>('[data-toggle="tug"]');
-    const metarPanel = root.querySelector<HTMLDivElement>('[data-panel="metar"]');
-    const mapPanel = root.querySelector<HTMLDivElement>('[data-panel="minimap"]');
-    const tugPanel = root.querySelector<HTMLDivElement>('[data-panel="tug"]');
+    const tugBtn = (this.tugBtnEl = root.querySelector<HTMLButtonElement>('[data-toggle="tug"]'));
+    const metarPanel = (this.metarPanelEl = root.querySelector<HTMLDivElement>('[data-panel="metar"]'));
+    const mapPanel = (this.mapPanelEl = root.querySelector<HTMLDivElement>('[data-panel="minimap"]'));
+    const tugPanel = (this.tugPanelEl = root.querySelector<HTMLDivElement>('[data-panel="tug"]'));
     const drawers: Array<[HTMLButtonElement | null, HTMLDivElement | null]> = [
       [metarBtn, metarPanel],
       [mapBtn, mapPanel],
@@ -253,11 +259,11 @@ export class InformationDisplayModule implements IModule {
   }
 
   private updateMetarAndMinimap(telemetry: FlightTelemetry): void {
-    const tugBtn = this.rootEl?.querySelector<HTMLButtonElement>('[data-toggle="tug"]');
-    const tugPanel = this.rootEl?.querySelector<HTMLDivElement>('[data-panel="tug"]');
+    const tugBtn = this.tugBtnEl;
+    const tugPanel = this.tugPanelEl;
     const airborne = !telemetry.groundContact && telemetry.aglFeet > 50;
     if (tugBtn) {
-      tugBtn.hidden = airborne;
+      if (tugBtn.hidden !== airborne) tugBtn.hidden = airborne;
       if (airborne && tugPanel && !tugPanel.hidden) {
         tugPanel.hidden = true;
         tugBtn.style.color = 'var(--geofs-ext-muted)';
@@ -265,7 +271,12 @@ export class InformationDisplayModule implements IModule {
       }
     }
 
-    const metarPanel = this.rootEl?.querySelector<HTMLDivElement>('[data-panel="metar"]');
+    const metarPanel = this.metarPanelEl;
+    const mapPanel = this.mapPanelEl;
+    const metarOpen = Boolean(metarPanel && !metarPanel.hidden);
+    const mapOpen = Boolean(mapPanel && !mapPanel.hidden);
+    if (!metarOpen && !mapOpen) return;
+
     const nearRunways = window.geofs?.runways?.nearRunways;
 
     let nearestIcao = '';
@@ -313,9 +324,8 @@ export class InformationDisplayModule implements IModule {
       }
     }
 
-    const mapPanel = this.rootEl?.querySelector<HTMLDivElement>('[data-panel="minimap"]');
     const svg = this.cells.get('minimap-svg');
-    if (mapPanel && !mapPanel.hidden && svg) {
+    if (mapOpen && mapPanel && svg) {
       const linesHtml = runwayLines
         .map((r) => `<line x1="${r.x1.toFixed(1)}" y1="${r.y1.toFixed(1)}" x2="${r.x2.toFixed(1)}" y2="${r.y2.toFixed(1)}" stroke="#00bbff" stroke-width="2.2" stroke-linecap="round"/>`)
         .join('');
@@ -382,14 +392,26 @@ export class InformationDisplayModule implements IModule {
   private setText(field: string, value: string, color = ''): void {
     const el = this.cells.get(field);
     if (!el) return;
-    if (el.textContent !== value) el.textContent = value;
-    el.style.color = color;
+    if (this.lastText.get(field) !== value) {
+      this.lastText.set(field, value);
+      el.textContent = value;
+    }
+    if (this.lastColor.get(field) !== color) {
+      this.lastColor.set(field, color);
+      el.style.color = color;
+    }
   }
 
   public destroy(): void {
     this.unmountTab?.();
     this.unmountTab = null;
     this.cells.clear();
+    this.lastText.clear();
+    this.lastColor.clear();
+    this.tugBtnEl = null;
+    this.tugPanelEl = null;
+    this.metarPanelEl = null;
+    this.mapPanelEl = null;
     this.lastAcKey = '';
     this.lastKias = 0;
     this.trend = '';

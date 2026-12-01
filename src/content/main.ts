@@ -277,7 +277,7 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
         syncHudTheme(settings, telemetry.isNight);
         manager.dispatchTelemetry(telemetry);
 
-        if (telemetry.timestamp - lastRadarSyncMs >= 1000) {
+        if (!telemetry.paused && !(typeof document !== 'undefined' && document.hidden) && telemetry.timestamp - lastRadarSyncMs >= 1000) {
           lastRadarSyncMs = telemetry.timestamp;
           cachedRadar = collectRadarSnapshot(telemetry.lat, telemetry.lon, telemetry.heading, telemetry.groundSpeed);
         }

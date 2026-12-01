@@ -33,6 +33,7 @@ export class FailureSimulatorModule implements IModule {
   public readonly description = 'Draggable modal failures with probability rolls, emergency QRH overrides, and verified recovery.';
   public readonly supportedMajors = [3, 4] as const;
   public readonly defaultEnabled = false;
+  public readonly updateIntervalMs = 500;
 
   private ctx: ModuleContext | null = null;
   private aircraft: GeoFSAircraftInstance | undefined;

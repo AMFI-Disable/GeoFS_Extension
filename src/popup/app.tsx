@@ -60,6 +60,7 @@ export function App() {
     const unsubLogbook = subscribeLogbook(setLogbook);
 
     const poll = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       void requestActiveTabTelemetry().then(setLive);
     };
     poll();

@@ -216,6 +216,16 @@ const FUEL_STYLES = `
 export class FuelSimulatorModule implements IModule {
   public readonly id = 'fuel-simulator';
   public readonly name = 'Fuel Simulator';
+  public readonly updateIntervalMs = 200;
+
+  private lastPctText = '';
+  private lastBarWidth = '';
+  private lastBarBg = '';
+  private lastBurnText = '';
+  private lastTanksText = '';
+  private lastStatusText = '';
+  private lastStatusColor = '';
+  private lastSliderVal = '';
   public readonly description = 'Multi-engine specific fuel consumption physics with tank burn, flameout lock, and mass sync.';
   public readonly supportedMajors = [3, 4] as const;
   public readonly defaultEnabled = true;
@@ -490,32 +500,59 @@ export class FuelSimulatorModule implements IModule {
     }
 
     if (this.slider && (typeof document === 'undefined' || document.activeElement !== this.slider)) {
-      this.slider.value = String(Math.round(percent));
-      if (this.sliderLabelEl) this.sliderLabelEl.textContent = `${Math.round(percent)}%`;
+      const nextSlider = String(Math.round(percent));
+      if (nextSlider !== this.lastSliderVal) {
+        this.lastSliderVal = nextSlider;
+        this.slider.value = nextSlider;
+        if (this.sliderLabelEl) this.sliderLabelEl.textContent = `${nextSlider}%`;
+      }
     }
-    if (this.pctEl) this.pctEl.textContent = `${percent.toFixed(1)}%`;
+    const nextPct = `${percent.toFixed(1)}%`;
+    if (this.pctEl && nextPct !== this.lastPctText) {
+      this.lastPctText = nextPct;
+      this.pctEl.textContent = nextPct;
+    }
     if (this.barFillEl) {
-      this.barFillEl.style.width = `${Math.max(0, Math.min(100, percent)).toFixed(1)}%`;
-      this.barFillEl.style.background = percent < 5 ? '#ef4444' : percent < 15 ? '#eab308' : '#4caf50';
+      const nextW = `${Math.max(0, Math.min(100, percent)).toFixed(1)}%`;
+      const nextBg = percent < 5 ? '#ef4444' : percent < 15 ? '#eab308' : '#4caf50';
+      if (nextW !== this.lastBarWidth) {
+        this.lastBarWidth = nextW;
+        this.barFillEl.style.width = nextW;
+      }
+      if (nextBg !== this.lastBarBg) {
+        this.lastBarBg = nextBg;
+        this.barFillEl.style.background = nextBg;
+      }
     }
     const displayedBurn = Math.round(this.fuelKg > 0 ? burnRate : 0);
-    if (this.burnEl) this.burnEl.textContent = `${displayedBurn.toLocaleString()} kg/h`;
-    if (this.tanksEl) {
-      this.tanksEl.textContent = `Tanks L/C/R: ${Math.round(this.tanks.left)} / ${Math.round(this.tanks.center)} / ${Math.round(this.tanks.right)} kg`;
+    const nextBurn = `${displayedBurn.toLocaleString()} kg/h`;
+    if (this.burnEl && nextBurn !== this.lastBurnText) {
+      this.lastBurnText = nextBurn;
+      this.burnEl.textContent = nextBurn;
+    }
+    const nextTanks = `Tanks L/C/R: ${Math.round(this.tanks.left)} / ${Math.round(this.tanks.center)} / ${Math.round(this.tanks.right)} kg`;
+    if (this.tanksEl && nextTanks !== this.lastTanksText) {
+      this.lastTanksText = nextTanks;
+      this.tanksEl.textContent = nextTanks;
     }
     if (this.statusEl) {
-      if (this.fuelKg <= 0) {
-        this.statusEl.textContent = 'EMPTY — THROTTLE LOCKED';
-        this.statusEl.style.color = '#ef4444';
-      } else if (percent < 5) {
-        this.statusEl.textContent = 'BINGO FUEL EMERGENCY';
-        this.statusEl.style.color = '#ef4444';
-      } else if (percent < 15) {
-        this.statusEl.textContent = 'LOW FUEL ADVISORY';
-        this.statusEl.style.color = '#eab308';
-      } else {
-        this.statusEl.textContent = 'SYSTEMS LIVE';
-        this.statusEl.style.color = '#4caf50';
+      const nextStatus =
+        this.fuelKg <= 0
+          ? 'EMPTY — THROTTLE LOCKED'
+          : percent < 5
+            ? 'BINGO FUEL EMERGENCY'
+            : percent < 15
+              ? 'LOW FUEL ADVISORY'
+              : 'SYSTEMS LIVE';
+      const nextColor =
+        this.fuelKg <= 0 || percent < 5 ? '#ef4444' : percent < 15 ? '#eab308' : '#4caf50';
+      if (nextStatus !== this.lastStatusText) {
+        this.lastStatusText = nextStatus;
+        this.statusEl.textContent = nextStatus;
+      }
+      if (nextColor !== this.lastStatusColor) {
+        this.lastStatusColor = nextColor;
+        this.statusEl.style.color = nextColor;
       }
     }
 

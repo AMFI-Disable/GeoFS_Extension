@@ -31,11 +31,17 @@ interface ShadowValues {
   routeSig: string | null;
 }
 
+const cachedNativeInputs = new Map<string, HTMLInputElement>();
+
 function updateNativeInput(selector: string, nextVal: string): void {
   if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
-  const el = document.querySelector(selector);
-  if (!el || typeof (el as HTMLInputElement).value !== 'string') return;
-  const input = el as HTMLInputElement;
+  let input = cachedNativeInputs.get(selector);
+  if (!input || !input.isConnected) {
+    const el = document.querySelector(selector);
+    if (!el || typeof (el as HTMLInputElement).value !== 'string') return;
+    input = el as HTMLInputElement;
+    cachedNativeInputs.set(selector, input);
+  }
   if (document.activeElement === input) return;
   if (input.value !== nextVal) {
     input.value = nextVal;

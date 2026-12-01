@@ -7,25 +7,36 @@ export class TelemetryBus {
   private listeners = new Set<TelemetryListener>();
   private rafId: number | null = null;
   private lastTickMs = 0;
-  private lastHiddenDispatchMs = 0;
+  private lastIdleDispatchMs = 0;
   private lastSnapshot: FlightTelemetry | null = null;
+  private fps = 60;
 
   constructor(
     private readonly sim: SimAdapter,
     private readonly simMajor: SimMajorVersion
   ) {}
 
+  public getFps(): number {
+    return this.fps;
+  }
+
   public start(): void {
     if (this.rafId !== null) return;
     this.lastTickMs = performance.now();
     const loop = (now: number) => {
-      if (typeof document !== 'undefined' && document.hidden && now - this.lastHiddenDispatchMs < 250) {
+      const isHidden = typeof document !== 'undefined' && document.hidden;
+      const isPaused = Boolean(window.geofs?.pause);
+      if ((isHidden || isPaused) && now - this.lastIdleDispatchMs < 250) {
         this.rafId = requestAnimationFrame(loop);
         return;
       }
-      this.lastHiddenDispatchMs = now;
-      const dt = Math.max(0.001, Math.min((now - this.lastTickMs) / 1000, 0.25));
+      this.lastIdleDispatchMs = now;
+      const rawDt = (now - this.lastTickMs) / 1000;
+      const dt = Math.max(0.001, Math.min(rawDt, 0.25));
       this.lastTickMs = now;
+      if (!isHidden && !isPaused && rawDt > 0.001 && rawDt < 0.25) {
+        this.fps = this.fps * 0.9 + (1 / rawDt) * 0.1;
+      }
       const snapshot = this.sim.buildTelemetrySnapshot(dt, this.simMajor);
       this.lastSnapshot = snapshot;
       for (const listener of this.listeners) {

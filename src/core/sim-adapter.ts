@@ -343,6 +343,10 @@ export class SimAdapter {
     window.controls?.setters?.setGear?.set?.();
   }
 
+  private lastCrashDomCheckMs = 0;
+  private lastCrashDomResult = false;
+  private cachedCrashEl: HTMLElement | null = null;
+
   private isCrashed(
     ac: { crashed?: unknown; animationValue?: Record<string, unknown> } | undefined,
     v: Record<string, unknown>
@@ -352,13 +356,25 @@ export class SimAdapter {
     if (geofsAny?.crashed) return true;
     if (v?.crashed || ac?.animationValue?.crashed) return true;
     if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
-      const crashOverlay = document.querySelector('.geofs-crash, .geofs-crash-overlay');
-      if (crashOverlay instanceof HTMLElement) {
-        const style = typeof getComputedStyle === 'function' ? getComputedStyle(crashOverlay) : null;
-        if (style ? style.display !== 'none' && style.visibility !== 'hidden' : crashOverlay.offsetParent !== null) {
-          return true;
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (now - this.lastCrashDomCheckMs >= 250) {
+        this.lastCrashDomCheckMs = now;
+        let overlay = this.cachedCrashEl;
+        if (!overlay || !overlay.isConnected) {
+          const found = document.querySelector('.geofs-crash, .geofs-crash-overlay');
+          overlay = found instanceof HTMLElement ? found : null;
+          this.cachedCrashEl = overlay;
+        }
+        if (overlay) {
+          const style = typeof getComputedStyle === 'function' ? getComputedStyle(overlay) : null;
+          this.lastCrashDomResult = style
+            ? style.display !== 'none' && style.visibility !== 'hidden'
+            : overlay.offsetParent !== null;
+        } else {
+          this.lastCrashDomResult = false;
         }
       }
+      return this.lastCrashDomResult;
     }
     return false;
   }

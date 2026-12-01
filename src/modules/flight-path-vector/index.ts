@@ -61,6 +61,8 @@ function phaseFromLocalHour(rawHour: number): 'day' | 'twilight' | 'night' {
   return 'day';
 }
 
+let scratchSunFixed: unknown = null;
+
 export function resolveGlideslopeAppearance(): GlideslopeAppearance {
   const win = typeof window !== 'undefined' ? window : undefined;
   const sim = win?.geofs;
@@ -88,7 +90,10 @@ export function resolveGlideslopeAppearance(): GlideslopeAppearance {
           Cesium.Cartesian3?.fromDegrees &&
           lla?.every(Number.isFinite)
         ) {
-          const sunFixed = Cesium.Matrix3.multiplyByVector(transform, sunInertial, new Cesium.Cartesian3());
+          if (!scratchSunFixed && Cesium.Cartesian3) {
+            scratchSunFixed = new Cesium.Cartesian3();
+          }
+          const sunFixed = Cesium.Matrix3.multiplyByVector(transform, sunInertial, scratchSunFixed);
           const camEcef = Cesium.Cartesian3.fromDegrees(lla[1], lla[0], lla[2] ?? 0);
           const sunLen = Math.hypot(sunFixed.x, sunFixed.y, sunFixed.z);
           const camLen = Math.hypot(camEcef.x, camEcef.y, camEcef.z);
