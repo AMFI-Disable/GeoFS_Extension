@@ -14,6 +14,7 @@ export type FpvResolutionMode = 'auto' | 'hires' | 'lowres';
 export type KeyboardOsProfile = 'auto' | 'mac' | 'windows' | 'linux';
 export type MacKeyboardType = 'macbook' | 'magic';
 export type HeadlightMode = 'auto' | 'on' | 'off';
+export type PerformanceMode = 'off' | 'balanced' | 'max-fps';
 
 export interface KeybindConfig {
   toggleAutothrottle: string;
@@ -121,6 +122,7 @@ export interface ExtensionConfig {
   macKeyboardType: MacKeyboardType | null;
   simKeyTranslatorEnabled: boolean;
   simKeyRemaps: Record<string, string>;
+  performanceMode: PerformanceMode;
 }
 
 export interface ScriptConfig {
@@ -189,7 +191,8 @@ export const DEFAULT_EXTENSION_CONFIG: ExtensionConfig = {
   keyboardOsProfile: 'auto',
   macKeyboardType: null,
   simKeyTranslatorEnabled: true,
-  simKeyRemaps: {}
+  simKeyRemaps: {},
+  performanceMode: 'off'
 };
 
 export const DEFAULT_SCRIPT_CONFIG: ScriptConfig = {
@@ -315,7 +318,8 @@ export function splitSettings(settings: ExtensionSettings): {
       keyboardOsProfile: settings.keyboardOsProfile,
       macKeyboardType: settings.macKeyboardType ?? null,
       simKeyTranslatorEnabled: settings.simKeyTranslatorEnabled,
-      simKeyRemaps: { ...settings.simKeyRemaps }
+      simKeyRemaps: { ...settings.simKeyRemaps },
+      performanceMode: settings.performanceMode
     },
     scriptConfig: {
       autothrottleResponsiveness: settings.autothrottleResponsiveness,
@@ -398,6 +402,11 @@ export function mergeSettings(
       combined.headlightMode,
       ['auto', 'on', 'off'] as const,
       DEFAULT_SCRIPT_CONFIG.headlightMode
+    ),
+    performanceMode: pickEnum(
+      combined.performanceMode,
+      ['off', 'balanced', 'max-fps'] as const,
+      DEFAULT_EXTENSION_CONFIG.performanceMode
     ),
     autothrottleResponsiveness: clampNum(
       combined.autothrottleResponsiveness,

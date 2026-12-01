@@ -362,6 +362,7 @@ export function App() {
         <DiagPanel
           settings={settings}
           diags={diags}
+          onPatchExt={patchExt}
           onPatchScript={patchScript}
           onClearDiags={() => setDiags([])}
         />

@@ -13,6 +13,8 @@ export const SETTING_TIPS: Record<string, string> = {
     'MacBook keyboards lack a number pad and Forward Delete key; Apple Magic Keyboards with a numeric keypad already have them.',
   simKeyTranslatorEnabled:
     'Automatically translates Mac-friendly key combinations into the PC keys GeoFS expects (like PageUp/PageDown for throttle and Delete).',
+  performanceMode:
+    'Reduces GPU/Cesium lag on Retina/high-res displays via resolutionScale capping and cruise-altitude terrain LOD. Off leaves GeoFS rendering untouched.',
 
   // Autothrottle & OP-SYNC
   autothrottleResponsiveness:

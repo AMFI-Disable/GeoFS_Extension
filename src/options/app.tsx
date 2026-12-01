@@ -55,6 +55,7 @@ import {
   type KeyboardOsProfile,
   type LandingRecord,
   type MacKeyboardType,
+  type PerformanceMode,
   type ThemeMode
 } from '../types/settings';
 import { CatalogTab } from './catalog-tab';
@@ -499,6 +500,20 @@ export function App() {
                   onChange={(e) => patchExt({ hudPositionFallback: (e.target as HTMLInputElement).checked })}
                 />
               </label>
+              <div class="field-row">
+                <HelpLabel label="Performance Mode (Lag Reduction)" tip={SETTING_TIPS.performanceMode} />
+                <select
+                  aria-label="Performance Mode"
+                  value={settings.performanceMode}
+                  onChange={(e) =>
+                    patchExt({ performanceMode: (e.target as HTMLSelectElement).value as PerformanceMode })
+                  }
+                >
+                  <option value="off">Off (Native Rendering)</option>
+                  <option value="balanced">Balanced (1.0× Retina Cap + Cruise LOD)</option>
+                  <option value="max-fps">Max FPS (0.75× Scale + No Shadows)</option>
+                </select>
+              </div>
             </div>
 
             <div class="panel-card">

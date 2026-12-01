@@ -1,7 +1,7 @@
 import { memo } from 'preact/compat';
 import { HelpLabel, SETTING_TIPS } from '../shared/help-tip';
 import type { DiagEntry } from '../shared/settings-store';
-import type { ExtensionSettings, OpSyncPolicy } from '../types/settings';
+import type { ExtensionSettings, OpSyncPolicy, PerformanceMode } from '../types/settings';
 
 const OP_SYNC_POLICIES: readonly { id: OpSyncPolicy; label: string }[] = [
   { id: 'ask', label: 'Ask' },
@@ -14,6 +14,7 @@ const THRUST_PRESETS = [1, 10, 100, 1000, 10000, 100000, 1000000] as const;
 interface DiagPanelProps {
   settings: ExtensionSettings;
   diags: DiagEntry[];
+  onPatchExt?: (patch: Partial<ExtensionSettings>) => void;
   onPatchScript: (patch: Partial<ExtensionSettings>) => void;
   onClearDiags: () => void;
 }
@@ -21,6 +22,7 @@ interface DiagPanelProps {
 export const DiagPanel = memo(function DiagPanel({
   settings,
   diags,
+  onPatchExt,
   onPatchScript,
   onClearDiags
 }: DiagPanelProps) {
@@ -113,6 +115,25 @@ export const DiagPanel = memo(function DiagPanel({
           ))}
         </div>
       </div>
+
+      {onPatchExt && (
+        <div class="panel-card panel-span-full">
+          <div class="field-row">
+            <HelpLabel label="Performance Mode (Lag Reduction)" tip={SETTING_TIPS.performanceMode} />
+            <select
+              aria-label="Performance Mode"
+              value={settings.performanceMode}
+              onChange={(e) =>
+                onPatchExt({ performanceMode: (e.target as HTMLSelectElement).value as PerformanceMode })
+              }
+            >
+              <option value="off">Off (Native Rendering)</option>
+              <option value="balanced">Balanced (Retina Cap + Cruise LOD)</option>
+              <option value="max-fps">Max FPS (0.75× Scale + No Shadows)</option>
+            </select>
+          </div>
+        </div>
+      )}
 
       <div class="panel-card panel-span-full">
         <div class="card-header">

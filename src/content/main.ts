@@ -4,6 +4,7 @@ import { AudioEngine } from '../core/audio-engine';
 import { KeybindManager } from '../core/keybind-manager';
 import { KeyboardTranslator } from '../core/keyboard-translator';
 import { AnchorManager } from '../core/anchor-manager';
+import { PerformanceOptimizer } from '../core/performance-optimizer';
 import { collectRadarSnapshot } from './radar-collector';
 import { ModuleManager } from '../core/module-manager';
 import { createBuiltinModules } from '../modules';
@@ -82,6 +83,7 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
       const keybinds = new KeybindManager();
       const translator = new KeyboardTranslator();
       const anchors = new AnchorManager();
+      const perfOptimizer = new PerformanceOptimizer();
       const bus = new TelemetryBus(sim, simMajor);
 
       const mergePatch = (patch: Partial<ExtensionSettings>): ExtensionSettings => ({
@@ -118,6 +120,7 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
           macKeyboardType: cfg.macKeyboardType,
           customRemaps: cfg.simKeyRemaps
         });
+        perfOptimizer.setMode(cfg.performanceMode);
       };
 
       const manager = new ModuleManager(simMajor, {
@@ -275,6 +278,7 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
         lastCrashed = telemetry.crashed;
 
         syncHudTheme(settings, telemetry.isNight);
+        perfOptimizer.update(telemetry.aglFeet, bus.getFps(), telemetry.paused);
         manager.dispatchTelemetry(telemetry);
 
         if (!telemetry.paused && !(typeof document !== 'undefined' && document.hidden) && telemetry.timestamp - lastRadarSyncMs >= 1000) {
@@ -354,6 +358,7 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
           sceneCanvas?.removeEventListener?.('webglcontextlost', onWebglLost);
           sceneCanvas?.removeEventListener?.('webglcontextrestored', onWebglRestored);
           bus.stop();
+          perfOptimizer.destroy();
           keybinds.destroy();
           translator.destroy();
           void manager.destroyAll();

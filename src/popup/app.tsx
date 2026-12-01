@@ -26,6 +26,7 @@ import {
   type ExtensionSettings,
   type FlightModePresetId,
   type LandingRecord,
+  type PerformanceMode,
   type ThemeMode
 } from '../types/settings';
 import { saveScriptPatch } from '../shared/settings-store';
@@ -293,6 +294,23 @@ export function App() {
                 <option value="auto">Auto (GeoFS Dark)</option>
                 <option value="dark">Dark</option>
                 <option value="light">Light</option>
+              </select>
+            </div>
+
+            <div class="module-row" style="cursor:default">
+              <span>Performance Mode</span>
+              <select
+                aria-label="Performance Mode"
+                value={settings.performanceMode}
+                onChange={(e) => {
+                  const performanceMode = (e.target as HTMLSelectElement).value as PerformanceMode;
+                  setSettings((p) => ({ ...p, performanceMode }));
+                  void saveExtensionPatch({ performanceMode }).then(setSettings);
+                }}
+              >
+                <option value="off">Off (Native)</option>
+                <option value="balanced">Balanced (Retina Cap + LOD)</option>
+                <option value="max-fps">Max FPS (0.75× + No Shadows)</option>
               </select>
             </div>
           </div>
