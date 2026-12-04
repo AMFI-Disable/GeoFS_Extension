@@ -327,7 +327,10 @@ export class LightingShaderController {
     return true;
   }
 
-  public ensureStage(simMajor: SimMajorVersion | null): boolean {
+  public ensureStage(
+    simMajor: SimMajorVersion | null,
+    cesium?: { registerStage: (id: string, factory: () => unknown) => unknown; removeStage: (id: string) => void } | null
+  ): boolean {
     if (this.stage) return true;
     const Stage = window.Cesium?.PostProcessStage;
     const scene = window.geofs?.api?.viewer?.scene;
@@ -339,42 +342,46 @@ export class LightingShaderController {
     this.initArrays();
     const modern = isCesiumModern((window.Cesium as Record<string, unknown> | undefined)?.VERSION, simMajor);
     try {
-      const added = stages.add(new Stage({
-        fragmentShader: buildLightingShader(modern),
-        uniforms: {
-          u_lightPosEC: () => this.lightPosArr,
-          u_lightColor: () => this.lightColArr,
-          u_count: () => this.count,
-          u_rwPosEC: () => this.rwPosArr,
-          u_rwColor: () => this.rwColArr,
-          u_rwCount: () => this.rwCount,
-          u_spotPosEC: () => this.spotPosArr,
-          u_spotDirEC: () => this.spotDirArr,
-          u_spotCone: () => this.spotConeArr,
-          u_spotColor: () => this.spotColArr,
-          u_spotCount: () => this.spotCount,
-          u_logDepth: () => ((scene as Record<string, unknown>)?.logarithmicDepthBuffer ? 1.0 : 0.0),
-          u_intensity: () => this.intensity,
-          u_range: () => 55.0,
-          u_falloff: () => 0.04,
-          u_halo: () => 0.45,
-          u_core: () => 1.3,
-          u_lampSize: () => 0.25,
-          u_pixelAngle: () => {
-            const h = scene?.canvas?.clientHeight || window.innerHeight || 900;
-            const fov = scene?.camera?.frustum?.fovy || scene?.camera?.frustum?.fov || 1.047;
-            return fov / Math.max(1, h);
-          },
-          u_spotGlare: () => 0.55,
-          u_dayFactor: () => this.dayFactor,
-          u_nearFade: () => 1.2
-        }
-      })) as { enabled?: boolean } | undefined;
+      const factory = () =>
+        new Stage({
+          fragmentShader: buildLightingShader(modern),
+          uniforms: {
+            u_lightPosEC: () => this.lightPosArr,
+            u_lightColor: () => this.lightColArr,
+            u_count: () => this.count,
+            u_rwPosEC: () => this.rwPosArr,
+            u_rwColor: () => this.rwColArr,
+            u_rwCount: () => this.rwCount,
+            u_spotPosEC: () => this.spotPosArr,
+            u_spotDirEC: () => this.spotDirArr,
+            u_spotCone: () => this.spotConeArr,
+            u_spotColor: () => this.spotColArr,
+            u_spotCount: () => this.spotCount,
+            u_logDepth: () => ((scene as Record<string, unknown>)?.logarithmicDepthBuffer ? 1.0 : 0.0),
+            u_intensity: () => this.intensity,
+            u_range: () => 55.0,
+            u_falloff: () => 0.04,
+            u_halo: () => 0.45,
+            u_core: () => 1.3,
+            u_lampSize: () => 0.25,
+            u_pixelAngle: () => {
+              const h = scene?.canvas?.clientHeight || window.innerHeight || 900;
+              const fov = scene?.camera?.frustum?.fovy || scene?.camera?.frustum?.fov || 1.047;
+              return fov / Math.max(1, h);
+            },
+            u_spotGlare: () => 0.55,
+            u_dayFactor: () => this.dayFactor,
+            u_nearFade: () => 1.2
+          }
+        });
+      const added = (
+        cesium ? cesium.registerStage('visuals-lighting', factory) : stages.add(factory())
+      ) as { enabled?: boolean } | undefined;
 
       if (added) {
         added.enabled = false;
         this.stage = added;
-        this.removeStage = () => stages.remove?.(added);
+        this.removeStage = cesium ? () => cesium.removeStage('visuals-lighting') : () => stages.remove?.(added);
         return true;
       }
     } catch {

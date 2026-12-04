@@ -1,3 +1,5 @@
+import type { AirportNavService } from '../domains/flight-deck/airport-nav-service';
+
 export interface RadarTrafficContact {
   id: string;
   callsign: string;
@@ -29,7 +31,8 @@ export function collectRadarSnapshot(
   lat: number,
   lon: number,
   heading: number,
-  groundSpeed: number
+  groundSpeed: number,
+  airportNav?: AirportNavService
 ): RadarSnapshot | null {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
   const cosLat = Math.max(0.15, Math.cos((lat * Math.PI) / 180));
@@ -90,18 +93,25 @@ export function collectRadarSnapshot(
   traffic.sort((a, b) => a.distNm - b.distNm);
 
   const runways: RadarRunwaySegment[] = [];
-  const nearRunways = window.geofs?.runways?.nearRunways;
-  if (nearRunways) {
-    for (const rw of Object.values(nearRunways)) {
-      const t1 = rw?.threshold1;
-      const t2 = rw?.threshold2;
-      if (!Array.isArray(t1) || !Array.isArray(t2) || t1.length < 2 || t2.length < 2) continue;
-      runways.push({
-        icao: rw.icao || 'RWY',
-        t1: [Number(t1[0]), Number(t1[1])],
-        t2: [Number(t2[0]), Number(t2[1])]
-      });
+  if (airportNav) {
+    for (const rw of airportNav.getNearRunways(1000)) {
+      runways.push({ icao: rw.icao, t1: rw.threshold1, t2: rw.threshold2 });
       if (runways.length >= 24) break;
+    }
+  } else {
+    const nearRunways = window.geofs?.runways?.nearRunways;
+    if (nearRunways) {
+      for (const rw of Object.values(nearRunways)) {
+        const t1 = rw?.threshold1;
+        const t2 = rw?.threshold2;
+        if (!Array.isArray(t1) || !Array.isArray(t2) || t1.length < 2 || t2.length < 2) continue;
+        runways.push({
+          icao: rw.icao || 'RWY',
+          t1: [Number(t1[0]), Number(t1[1])],
+          t2: [Number(t2[0]), Number(t2[1])]
+        });
+        if (runways.length >= 24) break;
+      }
     }
   }
 

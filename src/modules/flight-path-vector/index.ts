@@ -197,6 +197,14 @@ export class FlightPathVectorModule implements IModule {
 
     const combo = context.getSettings().keybindings.toggleFpv;
     this.unmounts.push(context.keybinds.register('fpv-toggle', combo, () => this.toggle()));
+    if (typeof context.onEvent === 'function') {
+      this.unmounts.push(
+        context.onEvent('sim:webgl-lost', () => {
+          this.cesiumEntity = null;
+          this.lastCameraCartesian = null;
+        })
+      );
+    }
   }
 
   public onSettingsChange(settings: ExtensionSettings): void {

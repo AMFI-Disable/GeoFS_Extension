@@ -242,7 +242,7 @@ export class VisualsLightingModule implements IModule {
     const isNight = Boolean(this.ctx?.sim.isNight());
 
     if (acLightsOn || rwGlowOn) {
-      this.lightShader.ensureStage(telemetry.simMajor);
+      this.lightShader.ensureStage(telemetry.simMajor, this.ctx?.cesium);
       const viewMatrix = sim?.api?.viewer?.scene?.camera?.viewMatrix;
       const headlightMode = settings?.headlightMode ?? 'auto';
       const gearDown = telemetry.aircraft?.hasGear === false ? true : telemetry.gearDown;

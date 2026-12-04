@@ -1,5 +1,5 @@
 import { SimAdapter, parseSimMajor, type SimCapabilities } from '../core/sim-adapter';
-import { TelemetryBus } from '../core/telemetry-bus';
+import { TickScheduler } from '../core/tick-scheduler';
 import { AudioEngine } from '../core/audio-engine';
 import { KeybindManager } from '../core/keybind-manager';
 import { KeyboardTranslator } from '../core/keyboard-translator';
@@ -13,7 +13,7 @@ import { ModuleManager, type ModulePerfStats } from '../core/module-manager';
 import { AirportNavService } from '../domains/flight-deck/airport-nav-service';
 import { GroundOpsCoordinator } from '../domains/ground-ops/ground-ops-coordinator';
 import { createBuiltinModules } from '../modules';
-import type { IModule } from '../types/module';
+import type { FlightTelemetry, IModule } from '../types/module';
 import {
   DEFAULT_SETTINGS,
   mapCategoryToClassGroup,
@@ -100,7 +100,12 @@ import {
       const perfOptimizer = new PerformanceGovernor();
       const groundOps = new GroundOpsCoordinator();
       const airportNav = new AirportNavService();
-      const bus = new TelemetryBus(sim, simMajor);
+      const scheduler = new TickScheduler();
+      let latestTelemetry: FlightTelemetry | null = null;
+      const bus = {
+        getLatest: () => latestTelemetry,
+        getFps: () => scheduler.getFps()
+      };
 
       const mergePatch = (patch: Partial<ExtensionSettings>): ExtensionSettings => ({
         ...settings,
@@ -234,12 +239,8 @@ import {
           liveState.lastLanding = d;
         }
       });
-      let lastBridgeSyncMs = 0;
-      let lastRadarSyncMs = 0;
       let lastApPpPostMs = 0;
       let lastTranslationPostMs = 0;
-      let lastMinimalUpdateMs = 0;
-      let lastPerfStatsMs = 0;
       let cachedRadar: unknown = null;
       let cachedPerfStats: ModulePerfStats[] = [];
       let lastAppliedClassGroup: AircraftClassGroup | null = null;
@@ -319,14 +320,21 @@ import {
         const latest = bus.getLatest();
         if (latest && now - lastApPpPostMs >= 50) {
           lastApPpPostMs = now;
-          lastBridgeSyncMs = latest.timestamp;
           postLiveTelemetry(latest);
         }
       });
 
       let lastCrashed = false;
 
-      bus.subscribe((telemetry) => {
+      scheduler.addTask('main-frame', 'frame', (_now, dt) => {
+        let telemetry: FlightTelemetry;
+        try {
+          telemetry = sim.buildTelemetrySnapshot(dt, simMajor);
+        } catch (err) {
+          console.error('[GeoFS Extension] Telemetry snapshot error:', err);
+          return;
+        }
+        latestTelemetry = telemetry;
         runtimeHost.handleTelemetryTick(telemetry);
         const nextAcId = telemetry.aircraft?.id ?? null;
         const acReady = sim.isAircraftReady();
@@ -367,31 +375,35 @@ import {
 
         syncHudTheme(settings, telemetry.isNight);
         const isDocHidden = typeof document !== 'undefined' && document.hidden;
-        perfOptimizer.update(telemetry.aglFeet, bus.getFps(), telemetry.paused, isDocHidden);
+        perfOptimizer.update(telemetry.aglFeet, scheduler.getFps(), telemetry.paused, isDocHidden);
         manager.dispatchTelemetry(telemetry);
+      });
 
-        if (anchors.getHudDensity() === 'minimal' && telemetry.timestamp - lastMinimalUpdateMs >= 200) {
-          lastMinimalUpdateMs = telemetry.timestamp;
+      scheduler.addTask('main-medium', 'medium', () => {
+        const telemetry = latestTelemetry;
+        if (!telemetry) return;
+        if (anchors.getHudDensity() === 'minimal') {
           const vsSign = telemetry.vs >= 0 ? '+' : '';
           const apTag = telemetry.autopilotOn ? 'AP ON' : 'MAN';
           anchors.updateMinimalHud(
             `IAS ${Math.round(telemetry.kias)} kt · ALT ${Math.round(telemetry.altitude).toLocaleString()} ft · HDG ${String(Math.round(telemetry.heading)).padStart(3, '0')}° · VS ${vsSign}${Math.round(telemetry.vs)} fpm · ${apTag}`
           );
         }
+        postLiveTelemetry(telemetry);
+      });
 
-        if (telemetry.timestamp - lastPerfStatsMs >= 1000) {
-          lastPerfStatsMs = telemetry.timestamp;
-          cachedPerfStats = manager.getPerfStats();
-        }
-
-        if (!telemetry.paused && !(typeof document !== 'undefined' && document.hidden) && telemetry.timestamp - lastRadarSyncMs >= 1000) {
-          lastRadarSyncMs = telemetry.timestamp;
-          cachedRadar = collectRadarSnapshot(telemetry.lat, telemetry.lon, telemetry.heading, telemetry.groundSpeed);
-        }
-
-        if (telemetry.timestamp - lastBridgeSyncMs >= 250) {
-          lastBridgeSyncMs = telemetry.timestamp;
-          postLiveTelemetry(telemetry);
+      scheduler.addTask('main-slow', 'slow', () => {
+        const telemetry = latestTelemetry;
+        if (!telemetry) return;
+        cachedPerfStats = manager.getPerfStats();
+        if (!telemetry.paused && !(typeof document !== 'undefined' && document.hidden)) {
+          cachedRadar = collectRadarSnapshot(
+            telemetry.lat,
+            telemetry.lon,
+            telemetry.heading,
+            telemetry.groundSpeed,
+            airportNav
+          );
         }
       });
 
@@ -455,13 +467,13 @@ import {
       sceneCanvas?.addEventListener?.('webglcontextlost', onWebglLost);
       sceneCanvas?.addEventListener?.('webglcontextrestored', onWebglRestored);
 
-      bus.start();
+      scheduler.start();
       window.addEventListener(
         'pagehide',
         () => {
           sceneCanvas?.removeEventListener?.('webglcontextlost', onWebglLost);
           sceneCanvas?.removeEventListener?.('webglcontextrestored', onWebglRestored);
-          bus.stop();
+          scheduler.stop();
           groundOps.destroy();
           airportNav.clear();
           runtimeHost.destroy();

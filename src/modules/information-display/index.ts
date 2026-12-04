@@ -39,6 +39,7 @@ export class InformationDisplayModule implements IModule {
   public readonly defaultEnabled = true;
   public readonly updateIntervalMs = 100;
 
+  private ctx: ModuleContext | null = null;
   private rootEl: HTMLDivElement | null = null;
   private unmountTab: (() => void) | null = null;
   private cells = new Map<string, HTMLElement>();
@@ -54,6 +55,7 @@ export class InformationDisplayModule implements IModule {
   private activePushMode: 'off' | 'straight' | 'left' | 'right' = 'off';
 
   public init(context: ModuleContext): void {
+    this.ctx = context;
     const root = document.createElement('div');
     root.style.cssText = 'display:flex;flex-direction:column;gap:5px;width:100%;color:var(--geofs-ext-fg,#ffffff);';
     root.innerHTML = `
@@ -277,19 +279,22 @@ export class InformationDisplayModule implements IModule {
     const mapOpen = Boolean(mapPanel && !mapPanel.hidden);
     if (!metarOpen && !mapOpen) return;
 
-    const nearRunways = window.geofs?.runways?.nearRunways;
-
     let nearestIcao = '';
     let nearestDistNm = Infinity;
     const runwayLines: Array<{ x1: number; y1: number; x2: number; y2: number; icao: string }> = [];
 
-    if (nearRunways && Number.isFinite(telemetry.lat) && Number.isFinite(telemetry.lon)) {
+    if (Number.isFinite(telemetry.lat) && Number.isFinite(telemetry.lon)) {
       const cosLat = Math.max(0.1, Math.cos((telemetry.lat * Math.PI) / 180));
       const nmPerDegLat = 60;
       const nmPerDegLon = 60 * cosLat;
       const scale = 6; // px per NM (~15 NM radius across 180px width)
 
-      for (const rw of Object.values(nearRunways)) {
+      const cached = this.ctx?.airportNav?.getNearRunways(1000);
+      const list = cached
+        ? cached.map((r) => ({ icao: r.icao, threshold1: r.threshold1, threshold2: r.threshold2 }))
+        : Object.values(window.geofs?.runways?.nearRunways ?? {});
+
+      for (const rw of list) {
         const t1 = rw?.threshold1;
         const t2 = rw?.threshold2;
         if (!Array.isArray(t1) || !Array.isArray(t2) || t1.length < 2 || t2.length < 2) continue;
@@ -312,7 +317,9 @@ export class InformationDisplayModule implements IModule {
       const metar = window.geofs?.environment?.metar;
       const windKts = window.weather?.currentWindSpeed;
       if (metar?.raw) {
-        metarPanel.textContent = `${nearestIcao ? `[${nearestIcao}] ` : ''}${metar.raw}`;
+        const formatted = `${nearestIcao ? `[${nearestIcao}] ` : ''}${metar.raw}`;
+        metarPanel.textContent = formatted;
+        if (nearestIcao) this.ctx?.airportNav?.setCachedMetar(nearestIcao, formatted);
       } else {
         const parts: string[] = [];
         if (nearestIcao) parts.push(`NEAR: ${nearestIcao} (${nearestDistNm.toFixed(1)} NM)`);
@@ -320,7 +327,8 @@ export class InformationDisplayModule implements IModule {
         if (typeof windKts === 'number') parts.push(`WIND ${Math.round(windKts)}KT`);
         if (typeof metar?.visibility === 'number') parts.push(`VIS ${Math.round(metar.visibility)}M`);
         if (typeof metar?.clouds === 'number') parts.push(`CLD ${Math.round(metar.clouds)}%`);
-        metarPanel.textContent = parts.length > 0 ? parts.join(' · ') : 'METAR unavailable';
+        const cachedMetar = nearestIcao ? this.ctx?.airportNav?.getCachedMetar(nearestIcao) : null;
+        metarPanel.textContent = parts.length > 0 ? parts.join(' · ') : cachedMetar ?? 'METAR unavailable';
       }
     }
 
@@ -416,5 +424,6 @@ export class InformationDisplayModule implements IModule {
     this.lastKias = 0;
     this.trend = '';
     this.rootEl = null;
+    this.ctx = null;
   }
 }

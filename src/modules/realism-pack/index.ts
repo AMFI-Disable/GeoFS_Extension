@@ -300,14 +300,22 @@ export class RealismPackModule implements IModule {
     if (!Stage || !stages?.add) return;
     if (atmoStage && !atmoStage._ready) return;
     try {
-      const added = stages.add(new Stage({
-        fragmentShader: buildGForceShader(major),
-        uniforms: { strength: () => this.uniforms.strength }
-      })) as { enabled?: boolean } | undefined;
+      const factory = () =>
+        new Stage({
+          fragmentShader: buildGForceShader(major),
+          uniforms: { strength: () => this.uniforms.strength }
+        });
+      const added = (
+        this.ctx?.cesium
+          ? this.ctx.cesium.registerStage('realism-blackout', factory)
+          : stages.add(factory())
+      ) as { enabled?: boolean } | undefined;
       if (added) {
         added.enabled = false;
         this.stage = added;
-        this.removeStage = () => stages.remove?.(added);
+        this.removeStage = this.ctx?.cesium
+          ? () => this.ctx?.cesium?.removeStage('realism-blackout')
+          : () => stages.remove?.(added);
       }
     } catch (err) {
       console.warn('[GeoFS Extension] Could not initialize the blackout effect:', err);

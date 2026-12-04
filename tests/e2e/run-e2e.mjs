@@ -903,9 +903,35 @@ async function run() {
     await sidePage.click('button.tab-btn:has-text("OP / Diag")');
     await sidePage.waitForSelector('text=UI_MOUNT', { timeout: 10000 });
     await sidePage.waitForSelector('.diag-line:has-text("REALISM_FEATURE_ERROR")', { timeout: 10000 });
+    await sidePage.waitForSelector('text=GeoFS Compatibility Probe', { timeout: 10000 });
+    await sidePage.waitForSelector('text=Frame Budget & Module Profiler', { timeout: 10000 });
     const sideText = await sidePage.locator('body').textContent();
     assert(!/unavailable/i.test(sideText || ''), `Side panel must not contain 'unavailable' text, got: ${sideText}`);
     await assertNoHorizontalOverflow(sidePage, 'sidepanel');
+
+    // v0.5.0 E2E: Shift+H HUD Density cycling, GroundOps mutual exclusion, and unified userscript bridge yield
+    await simV4.bringToFront();
+    await simV4.keyboard.press('Shift+H');
+    await simV4.waitForFunction(() => document.documentElement.getAttribute('data-geofs-ext-hud-density') === 'minimal', { timeout: 5000 });
+    await simV4.waitForSelector('#geofs-ext-minimal-strip', { state: 'visible', timeout: 5000 });
+    await simV4.keyboard.press('Shift+H');
+    await simV4.waitForFunction(() => document.documentElement.getAttribute('data-geofs-ext-hud-density') === 'hidden', { timeout: 5000 });
+    await simV4.keyboard.press('Shift+H');
+    await simV4.waitForFunction(() => document.documentElement.getAttribute('data-geofs-ext-hud-density') === 'full', { timeout: 5000 });
+
+    await simV4.evaluate(() => {
+      window.dispatchEvent(new CustomEvent('geofs-ext:pushback', { detail: { mode: 'straight' } }));
+      window.dispatchEvent(new CustomEvent('geofs-ext:walkaround'));
+    });
+    const hudCountBefore = await simV4.locator('#flightDataDisplay').count();
+    assert.equal(hudCountBefore, 1, 'Expected single #flightDataDisplay before userscript check');
+    const addonPackCode = readFileSync(resolve(rootDir, 'userscripts/addon-pack.user.js'), 'utf8');
+    await simV4.evaluate((code) => {
+      (0, eval)(code);
+    }, addonPackCode);
+    const hudCountAfter = await simV4.locator('#flightDataDisplay').count();
+    assert.equal(hudCountAfter, 1, 'Unified addon-pack.user.js must yield to extension with zero duplicate HUDs');
+
     await simV4.close();
     await helpTab.close();
     await sidePage.close();
