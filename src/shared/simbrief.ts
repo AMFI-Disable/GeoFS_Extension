@@ -13,6 +13,8 @@ export interface SimBriefOfp {
   destination: string;
   route: string;
   cruiseAltFt: number;
+  cruiseMach?: number;
+  cruiseIasKts?: number;
   blockFuelKg: number;
   waypoints: SimBriefWaypoint[];
   fetchedAt: number;
@@ -57,12 +59,19 @@ export async function fetchSimBriefOfp(username: string): Promise<SimBriefOfp> {
     pos_lat?: string | number;
     pos_long?: string | number;
     altitude_feet?: string | number;
+    ind_airspeed?: string | number;
   }
   const data = (await resp.json()) as {
     fetch?: { status?: string };
     origin?: { icao_code?: string };
     destination?: { icao_code?: string };
-    general?: { route?: string; initial_altitude?: string; icao_airline?: string; flight_number?: string };
+    general?: {
+      route?: string;
+      initial_altitude?: string;
+      cruise_mach?: string | number;
+      icao_airline?: string;
+      flight_number?: string;
+    };
     atc?: { callsign?: string };
     aircraft?: { icaocode?: string };
     fuel?: { plan_ramp?: string };
@@ -88,6 +97,18 @@ export async function fetchSimBriefOfp(username: string): Promise<SimBriefOfp> {
       altitudeFt: Math.round(Number(fx.altitude_feet) || 0)
     });
   }
+  const rawMach = Number(data.general?.cruise_mach);
+  const cruiseMach = Number.isFinite(rawMach) && rawMach > 0 ? Number(rawMach.toFixed(2)) : 0;
+  const cruiseAltFt = Number(data.general?.initial_altitude) || 0;
+  let cruiseIasKts = 0;
+  for (const fx of rawFixes) {
+    const alt = Number(fx.altitude_feet);
+    const ias = Number(fx.ind_airspeed);
+    if (Number.isFinite(ias) && ias >= 80 && (!cruiseAltFt || Math.abs(alt - cruiseAltFt) <= 2000)) {
+      cruiseIasKts = Math.round(ias);
+      break;
+    }
+  }
   const ofp: SimBriefOfp = {
     username: cleanUser,
     callsign: data.atc?.callsign || `${data.general?.icao_airline ?? ''}${data.general?.flight_number ?? ''}` || 'N/A',
@@ -95,7 +116,9 @@ export async function fetchSimBriefOfp(username: string): Promise<SimBriefOfp> {
     origin: data.origin?.icao_code || '----',
     destination: data.destination?.icao_code || '----',
     route: data.general?.route || 'DCT',
-    cruiseAltFt: Number(data.general?.initial_altitude) || 0,
+    cruiseAltFt,
+    cruiseMach,
+    cruiseIasKts,
     blockFuelKg: Math.round(Number(data.fuel?.plan_ramp) || 0),
     waypoints,
     fetchedAt: Date.now()

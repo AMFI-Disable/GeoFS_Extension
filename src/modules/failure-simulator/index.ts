@@ -73,6 +73,12 @@ export class FailureSimulatorModule implements IModule {
         this.attemptRecovery(type);
       })
     );
+    this.unmounts.push(
+      context.onEvent('sim:aircraft-changed', () => {
+        this.clear();
+        this.aircraft = window.geofs?.aircraft?.instance;
+      })
+    );
 
     if (typeof document !== 'undefined') {
       const style = document.createElement('style');
@@ -442,8 +448,17 @@ export class FailureSimulatorModule implements IModule {
     const effect = this.active.get(type);
     if (!effect) return false;
     this.active.delete(type);
-    effect.restore();
-    const verified = effect.verifyRestored ? effect.verifyRestored() : true;
+    try {
+      effect.restore();
+    } catch {
+      // Isolate stale object3d/part references during aircraft switch
+    }
+    let verified = true;
+    try {
+      verified = effect.verifyRestored ? effect.verifyRestored() : true;
+    } catch {
+      verified = true;
+    }
     this.ctx?.emitDiag?.('RESTORE_VERIFIED', { type, verified });
     this.ctx?.emitEvent('failure:cleared', { type });
     return verified;
@@ -465,7 +480,7 @@ export class FailureSimulatorModule implements IModule {
       this.aircraft = aircraft;
       this.render();
     }
-    if (telemetry.paused || telemetry.crashed || !this.ctx) return;
+    if (telemetry.paused || telemetry.crashed || !this.ctx || this.ctx.sim?.isAircraftReady?.() === false) return;
 
     this.lastAltitude = telemetry.altitude;
     this.lastTimestamp = telemetry.timestamp;

@@ -1,14 +1,26 @@
-import { SimAdapter, parseSimMajor } from '../core/sim-adapter';
+import { SimAdapter, parseSimMajor, type SimCapabilities } from '../core/sim-adapter';
 import { TelemetryBus } from '../core/telemetry-bus';
 import { AudioEngine } from '../core/audio-engine';
 import { KeybindManager } from '../core/keybind-manager';
 import { KeyboardTranslator } from '../core/keyboard-translator';
 import { AnchorManager } from '../core/anchor-manager';
-import { PerformanceOptimizer } from '../core/performance-optimizer';
+import { AircraftMutationRegistry } from '../core/mutation-registry';
+import { CesiumStageManager } from '../core/cesium-stage-manager';
+import { PerformanceGovernor } from '../core/performance-governor';
+import { RuntimeHost } from '../core/runtime-host';
 import { collectRadarSnapshot } from './radar-collector';
-import { ModuleManager } from '../core/module-manager';
+import { ModuleManager, type ModulePerfStats } from '../core/module-manager';
+import { AirportNavService } from '../domains/flight-deck/airport-nav-service';
+import { GroundOpsCoordinator } from '../domains/ground-ops/ground-ops-coordinator';
 import { createBuiltinModules } from '../modules';
-import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
+import type { IModule } from '../types/module';
+import {
+  DEFAULT_SETTINGS,
+  mapCategoryToClassGroup,
+  type AircraftClassGroup,
+  type ExtensionSettings,
+  type HudDensity
+} from '../types/settings';
 
 (function bootstrapGeoFSExtension() {
   const startedAt = Date.now();
@@ -83,7 +95,11 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
       const keybinds = new KeybindManager();
       const translator = new KeyboardTranslator();
       const anchors = new AnchorManager();
-      const perfOptimizer = new PerformanceOptimizer();
+      const mutations = new AircraftMutationRegistry();
+      const cesium = new CesiumStageManager();
+      const perfOptimizer = new PerformanceGovernor();
+      const groundOps = new GroundOpsCoordinator();
+      const airportNav = new AirportNavService();
       const bus = new TelemetryBus(sim, simMajor);
 
       const mergePatch = (patch: Partial<ExtensionSettings>): ExtensionSettings => ({
@@ -114,6 +130,7 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
         // In auto mode, the in-game HUD adapts dynamically to GeoFS day/night time (black at night, white by day).
         syncHudTheme(cfg, sim.isNight());
         anchors.setCalibratorPreset(cfg.calibratorPreset);
+        anchors.setHudDensity(cfg.hudDensity);
         translator.updateConfig({
           enabled: cfg.simKeyTranslatorEnabled,
           osProfile: cfg.keyboardOsProfile,
@@ -128,6 +145,10 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
         audio,
         anchors,
         keybinds,
+        mutations,
+        cesium,
+        groundOps,
+        airportNav,
         getAudioUrl: (file) => (audioBase ? audioBase + file : undefined),
         getAssetUrl: (file) => (assetBase ? assetBase + file : undefined),
         emitDiag,
@@ -154,11 +175,33 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
       };
 
       anchors.init();
+      anchors.setOnHudDensityChange((density) => {
+        if (settings.hudDensity === density) return;
+        settings = mergePatch({ hudDensity: density });
+        postToPage({ type: 'GEOFS_EXT_SETTINGS_PATCH', patch: { hudDensity: density } });
+        applyGlobalVisuals(settings);
+      });
+
+      let capabilities: SimCapabilities = sim.probeCapabilities();
+      emitDiag('UI_CAPABILITIES', capabilities);
 
       keybinds.start();
       translator.start();
       keybinds.register('hud-toggle', settings.keybindings.toggleHud, () => {
         anchors.toggleHudVisibility();
+      });
+      keybinds.register('hud-density-cycle', settings.keybindings.toggleHudDensity, () => {
+        const order: HudDensity[] = ['full', 'minimal', 'hidden'];
+        const next = order[(order.indexOf(settings.hudDensity) + 1) % order.length];
+        settings = mergePatch({ hudDensity: next });
+        postToPage({ type: 'GEOFS_EXT_SETTINGS_PATCH', patch: { hudDensity: next } });
+        applyGlobalVisuals(settings);
+        const labels: Record<HudDensity, string> = {
+          full: 'Full HUD',
+          minimal: 'Minimal (Zen Strip)',
+          hidden: 'HUD Hidden'
+        };
+        anchors.showToast(`HUD Density: ${labels[next]}`);
       });
 
       for (const mod of createBuiltinModules()) {
@@ -195,7 +238,11 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
       let lastRadarSyncMs = 0;
       let lastApPpPostMs = 0;
       let lastTranslationPostMs = 0;
+      let lastMinimalUpdateMs = 0;
+      let lastPerfStatsMs = 0;
       let cachedRadar: unknown = null;
+      let cachedPerfStats: ModulePerfStats[] = [];
+      let lastAppliedClassGroup: AircraftClassGroup | null = null;
 
       translator.setOnTranslated((ev) => {
         liveState.lastTranslation = ev;
@@ -206,13 +253,27 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
         }
       });
 
+      const runtimeHost = new RuntimeHost({
+        sim,
+        manager,
+        mutations,
+        cesium,
+        governor: perfOptimizer,
+        emitDiag,
+        onAircraftReady: (_profile, nextCaps) => {
+          capabilities = nextCaps;
+        }
+      });
+
       window.__geofsExt = {
         manager,
         sim,
         bus,
         anchors,
+        runtimeHost,
         emitDiag,
-        getSettings: () => settings
+        getSettings: () => settings,
+        registerExternalPlugin: (plugin: IModule) => runtimeHost.registerExternalPlugin(plugin)
       };
 
       const postLiveTelemetry = (telemetry: {
@@ -244,7 +305,10 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
             apPp: liveState.apPp,
             radar: cachedRadar,
             lastLanding: liveState.lastLanding,
-            lastTranslation: liveState.lastTranslation
+            lastTranslation: liveState.lastTranslation,
+            capabilities,
+            modulePerf: cachedPerfStats,
+            fps: Math.round(bus.getFps())
           }
         });
       };
@@ -260,15 +324,39 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
         }
       });
 
-      let lastAircraftId: string | null = null;
       let lastCrashed = false;
 
       bus.subscribe((telemetry) => {
+        runtimeHost.handleTelemetryTick(telemetry);
         const nextAcId = telemetry.aircraft?.id ?? null;
-        if (lastAircraftId !== null && nextAcId !== null && nextAcId !== lastAircraftId) {
-          manager.emit('sim:aircraft-changed', { prevId: lastAircraftId, nextId: nextAcId });
+        const acReady = sim.isAircraftReady();
+
+        if (acReady && settings.aircraftClassAutoSwitch && telemetry.aircraft) {
+          const nextGroup = mapCategoryToClassGroup(telemetry.aircraft.category);
+          if (nextGroup !== lastAppliedClassGroup) {
+            lastAppliedClassGroup = nextGroup;
+            const preset = settings.aircraftClassPresets?.[nextGroup];
+            if (preset) {
+              const patch: Partial<ExtensionSettings> = {};
+              if (preset.hudDensity !== undefined) patch.hudDensity = preset.hudDensity;
+              if (preset.opStability !== undefined) patch.opStability = preset.opStability;
+              if (preset.checklistEnforceMandatoryGates !== undefined) {
+                patch.checklistEnforceMandatoryGates = preset.checklistEnforceMandatoryGates;
+              }
+              if (preset.fuelRealisticTanks !== undefined) {
+                patch.fuelRealisticTanks = preset.fuelRealisticTanks;
+              }
+              if (Object.keys(patch).length > 0) {
+                settings = mergePatch(patch);
+                postToPage({ type: 'GEOFS_EXT_SETTINGS_PATCH', patch });
+                applyGlobalVisuals(settings);
+                void manager.applySettings(settings);
+                emitDiag('AIRCRAFT_CLASS_PRESET_APPLIED', { group: nextGroup, patch });
+                anchors.showToast(`Class Preset: ${nextGroup.toUpperCase()}`);
+              }
+            }
+          }
         }
-        if (nextAcId !== null) lastAircraftId = nextAcId;
 
         if (!lastCrashed && telemetry.crashed) {
           manager.emit('sim:crashed', { aircraftId: nextAcId });
@@ -278,8 +366,23 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
         lastCrashed = telemetry.crashed;
 
         syncHudTheme(settings, telemetry.isNight);
-        perfOptimizer.update(telemetry.aglFeet, bus.getFps(), telemetry.paused);
+        const isDocHidden = typeof document !== 'undefined' && document.hidden;
+        perfOptimizer.update(telemetry.aglFeet, bus.getFps(), telemetry.paused, isDocHidden);
         manager.dispatchTelemetry(telemetry);
+
+        if (anchors.getHudDensity() === 'minimal' && telemetry.timestamp - lastMinimalUpdateMs >= 200) {
+          lastMinimalUpdateMs = telemetry.timestamp;
+          const vsSign = telemetry.vs >= 0 ? '+' : '';
+          const apTag = telemetry.autopilotOn ? 'AP ON' : 'MAN';
+          anchors.updateMinimalHud(
+            `IAS ${Math.round(telemetry.kias)} kt · ALT ${Math.round(telemetry.altitude).toLocaleString()} ft · HDG ${String(Math.round(telemetry.heading)).padStart(3, '0')}° · VS ${vsSign}${Math.round(telemetry.vs)} fpm · ${apTag}`
+          );
+        }
+
+        if (telemetry.timestamp - lastPerfStatsMs >= 1000) {
+          lastPerfStatsMs = telemetry.timestamp;
+          cachedPerfStats = manager.getPerfStats();
+        }
 
         if (!telemetry.paused && !(typeof document !== 'undefined' && document.hidden) && telemetry.timestamp - lastRadarSyncMs >= 1000) {
           lastRadarSyncMs = telemetry.timestamp;
@@ -316,6 +419,7 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
           settings = msg.settings;
           sim.setAircraftOverrides(settings.aircraftOverrides);
           keybinds.updateCombo('hud-toggle', settings.keybindings.toggleHud);
+          keybinds.updateCombo('hud-density-cycle', settings.keybindings.toggleHudDensity);
           applyGlobalVisuals(settings);
           void manager.applySettings(settings).then(() => {
             if (!mountReported) {
@@ -342,11 +446,11 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
       const sceneCanvas = window.geofs?.api?.viewer?.scene?.canvas;
       const onWebglLost = () => {
         emitDiag('WEBGL_CONTEXT_LOST', { level: 'warn', simMajor });
-        manager.emit('sim:webgl-lost');
+        runtimeHost.handleWebglLost();
       };
       const onWebglRestored = () => {
         emitDiag('WEBGL_CONTEXT_RESTORED', { simMajor });
-        manager.emit('sim:webgl-restored');
+        runtimeHost.handleWebglRestored();
       };
       sceneCanvas?.addEventListener?.('webglcontextlost', onWebglLost);
       sceneCanvas?.addEventListener?.('webglcontextrestored', onWebglRestored);
@@ -358,7 +462,9 @@ import { DEFAULT_SETTINGS, type ExtensionSettings } from '../types/settings';
           sceneCanvas?.removeEventListener?.('webglcontextlost', onWebglLost);
           sceneCanvas?.removeEventListener?.('webglcontextrestored', onWebglRestored);
           bus.stop();
-          perfOptimizer.destroy();
+          groundOps.destroy();
+          airportNav.clear();
+          runtimeHost.destroy();
           keybinds.destroy();
           translator.destroy();
           void manager.destroyAll();

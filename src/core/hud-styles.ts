@@ -587,4 +587,55 @@ export const HUD_STYLES = `
       }
       .geofs-ext-prompt-btn--primary { border-color: #4caf50; color: #4caf50; }
       .geofs-ext-prompt-btn--danger { border-color: #ef4444; color: #ff6b6b; }
+      #geofs-ext-minimal-strip {
+        position: fixed;
+        top: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 10020;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        background: rgba(0, 0, 0, 0.78);
+        color: #f8fafc;
+        border: 1px solid #888888;
+        border-radius: 15px;
+        padding: 4px 10px;
+        font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        pointer-events: auto;
+        white-space: nowrap;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      }
+      html[data-geofs-ext-theme="light"] #geofs-ext-minimal-strip {
+        background: rgba(255, 255, 255, 0.9);
+        color: #0f172a;
+        border-color: #cbd5e1;
+      }
+      .geofs-ext-minimal-expand {
+        background: #0d5f8d;
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        border-radius: 10px;
+        padding: 2px 7px;
+        font-family: Helvetica, Arial, sans-serif;
+        font-size: 10px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      html[data-geofs-ext-hud-density="minimal"] #flightDataDisplay,
+      html[data-geofs-ext-hud-density="minimal"] #hudMinimizeBtn,
+      html[data-geofs-ext-hud-density="minimal"] #geofs-failure-pill,
+      html[data-geofs-ext-hud-density="minimal"] #flightDataDisplay0,
+      html[data-geofs-ext-hud-density="minimal"] .geofs-ext-detached-panel,
+      html[data-geofs-ext-hud-density="hidden"] #flightDataDisplay,
+      html[data-geofs-ext-hud-density="hidden"] #hudMinimizeBtn,
+      html[data-geofs-ext-hud-density="hidden"] #geofs-failure-pill,
+      html[data-geofs-ext-hud-density="hidden"] #flightDataDisplay0,
+      html[data-geofs-ext-hud-density="hidden"] .geofs-ext-detached-panel,
+      html[data-geofs-ext-hud-density="hidden"] #geofs-ext-minimal-strip {
+        display: none !important;
+      }
 `;

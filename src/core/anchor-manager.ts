@@ -9,7 +9,7 @@ import {
   type HudTabsState
 } from './hud-state';
 import { attachDraggable, attachEdgeTabInteraction, type DragHost } from './drag-controller';
-import type { CalibratorPreset } from '../types/settings';
+import type { CalibratorPreset, HudDensity } from '../types/settings';
 import { resolveCalibratorScale } from '../shared/display-calibrator';
 
 export type AnchorZone = 'top' | 'bottom' | 'right' | 'corner' | 'autopilot';
@@ -50,6 +50,11 @@ export class AnchorManager {
   private resizeListener: (() => void) | null = null;
   private hudMinimized = false;
   private hudHidden = false;
+  private hudDensity: HudDensity = 'full';
+  private minimalStripEl: HTMLDivElement | null = null;
+  private minimalStripTextEl: HTMLSpanElement | null = null;
+  private lastMinimalText = '';
+  private onHudDensityChange: ((density: HudDensity) => void) | null = null;
   private nextZIndex = 10010;
 
   public bringToFront(el: HTMLElement | null | undefined): void {
@@ -81,6 +86,65 @@ export class AnchorManager {
     if (typeof document !== 'undefined') {
       document.documentElement.style.setProperty('--geofs-ext-scale', String(scale));
     }
+  }
+
+  public setOnHudDensityChange(cb: ((density: HudDensity) => void) | null): void {
+    this.onHudDensityChange = cb;
+  }
+
+  public getHudDensity(): HudDensity {
+    return this.hudDensity;
+  }
+
+  public isHudCompactOrHidden(): boolean {
+    return this.hudDensity !== 'full';
+  }
+
+  public setHudDensity(density: HudDensity): void {
+    this.hudDensity = density;
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-geofs-ext-hud-density', density);
+    }
+    if (density === 'minimal') {
+      this.ensureMinimalStrip();
+      if (this.minimalStripEl) this.minimalStripEl.style.display = 'inline-flex';
+    } else if (this.minimalStripEl) {
+      this.minimalStripEl.style.display = 'none';
+    }
+  }
+
+  public updateMinimalHud(text: string): void {
+    if (this.hudDensity !== 'minimal') return;
+    this.ensureMinimalStrip();
+    if (!this.minimalStripTextEl || text === this.lastMinimalText) return;
+    this.lastMinimalText = text;
+    this.minimalStripTextEl.textContent = text;
+  }
+
+  private ensureMinimalStrip(): void {
+    if (typeof document === 'undefined' || !document.body || this.minimalStripEl) return;
+    const strip = document.createElement('div');
+    strip.id = 'geofs-ext-minimal-strip';
+
+    const textEl = document.createElement('span');
+    textEl.className = 'geofs-ext-minimal-text';
+    textEl.textContent = this.lastMinimalText || 'IAS -- kt · ALT -- ft · HDG ---° · VS 0 fpm';
+
+    const expandBtn = document.createElement('button');
+    expandBtn.type = 'button';
+    expandBtn.className = 'geofs-ext-minimal-expand';
+    expandBtn.textContent = 'Full HUD';
+    expandBtn.setAttribute('aria-label', 'Switch back to Full HUD');
+    expandBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.setHudDensity('full');
+      this.onHudDensityChange?.('full');
+    });
+
+    strip.append(textEl, expandBtn);
+    document.body.appendChild(strip);
+    this.minimalStripEl = strip;
+    this.minimalStripTextEl = textEl;
   }
 
   public mountControl(id: string, zone: AnchorZone, el: HTMLElement): () => void {
@@ -1136,6 +1200,10 @@ export class AnchorManager {
     this.hudRoot = null;
     this.edgeHandleEl?.remove();
     this.edgeHandleEl = null;
+    this.minimalStripEl?.remove();
+    this.minimalStripEl = null;
+    this.minimalStripTextEl = null;
+    this.lastMinimalText = '';
     document.getElementById('geofs-ext-toasts')?.remove();
     for (const zone of ['top', 'bottom', 'right', 'corner', 'autopilot']) {
       document.getElementById(`geofs-ext-zone-${zone}`)?.remove();

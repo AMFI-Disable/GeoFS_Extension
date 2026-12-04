@@ -1,5 +1,6 @@
 import type { LandingSample } from '../core/landing-replay';
 import { parseAircraftOverrides, type AircraftOverride } from '../core/aircraft-profile';
+import type { AircraftCategory } from './module';
 
 export const EXTENSION_CONFIG_KEY = 'geofs_ext_config';
 export const SCRIPT_CONFIG_KEY = 'geofs_script_config';
@@ -15,11 +16,55 @@ export type KeyboardOsProfile = 'auto' | 'mac' | 'windows' | 'linux';
 export type MacKeyboardType = 'macbook' | 'magic';
 export type HeadlightMode = 'auto' | 'on' | 'off';
 export type PerformanceMode = 'off' | 'balanced' | 'max-fps';
+export type HudDensity = 'full' | 'minimal' | 'hidden';
+export type AircraftClassGroup = 'airliner' | 'ga' | 'fighter' | 'rotorcraft';
+
+export interface AircraftClassPreset {
+  hudDensity?: HudDensity;
+  opStability?: boolean;
+  checklistEnforceMandatoryGates?: boolean;
+  fuelRealisticTanks?: boolean;
+}
+
+export const DEFAULT_AIRCRAFT_CLASS_PRESETS: Record<AircraftClassGroup, AircraftClassPreset> = {
+  airliner: {
+    hudDensity: 'full',
+    opStability: false,
+    checklistEnforceMandatoryGates: true,
+    fuelRealisticTanks: true
+  },
+  ga: {
+    hudDensity: 'minimal',
+    opStability: false,
+    checklistEnforceMandatoryGates: true,
+    fuelRealisticTanks: false
+  },
+  fighter: {
+    hudDensity: 'minimal',
+    opStability: true,
+    checklistEnforceMandatoryGates: false,
+    fuelRealisticTanks: false
+  },
+  rotorcraft: {
+    hudDensity: 'full',
+    opStability: true,
+    checklistEnforceMandatoryGates: false,
+    fuelRealisticTanks: false
+  }
+};
+
+export function mapCategoryToClassGroup(category: AircraftCategory): AircraftClassGroup {
+  if (category === 'rotorcraft') return 'rotorcraft';
+  if (category === 'fighter' || category === 'supersonic') return 'fighter';
+  if (category === 'airliner-twin' || category === 'airliner-quad') return 'airliner';
+  return 'ga';
+}
 
 export interface KeybindConfig {
   toggleAutothrottle: string;
   toggleOpEngines: string;
   toggleHud: string;
+  toggleHudDensity: string;
   toggleFpv: string;
   toggleChecklist: string;
   toggleLandingLights: string;
@@ -123,6 +168,9 @@ export interface ExtensionConfig {
   simKeyTranslatorEnabled: boolean;
   simKeyRemaps: Record<string, string>;
   performanceMode: PerformanceMode;
+  hudDensity: HudDensity;
+  aircraftClassAutoSwitch: boolean;
+  aircraftClassPresets: Record<AircraftClassGroup, AircraftClassPreset>;
 }
 
 export interface ScriptConfig {
@@ -176,6 +224,7 @@ export const DEFAULT_EXTENSION_CONFIG: ExtensionConfig = {
     toggleAutothrottle: 'Alt+A',
     toggleOpEngines: 'Alt+O',
     toggleHud: 'Alt+H',
+    toggleHudDensity: 'Shift+H',
     toggleFpv: 'Alt+F',
     toggleChecklist: 'Alt+C',
     toggleLandingLights: 'Alt+L',
@@ -192,7 +241,15 @@ export const DEFAULT_EXTENSION_CONFIG: ExtensionConfig = {
   macKeyboardType: null,
   simKeyTranslatorEnabled: true,
   simKeyRemaps: {},
-  performanceMode: 'off'
+  performanceMode: 'off',
+  hudDensity: 'full',
+  aircraftClassAutoSwitch: false,
+  aircraftClassPresets: {
+    airliner: { ...DEFAULT_AIRCRAFT_CLASS_PRESETS.airliner },
+    ga: { ...DEFAULT_AIRCRAFT_CLASS_PRESETS.ga },
+    fighter: { ...DEFAULT_AIRCRAFT_CLASS_PRESETS.fighter },
+    rotorcraft: { ...DEFAULT_AIRCRAFT_CLASS_PRESETS.rotorcraft }
+  }
 };
 
 export const DEFAULT_SCRIPT_CONFIG: ScriptConfig = {
@@ -319,7 +376,10 @@ export function splitSettings(settings: ExtensionSettings): {
       macKeyboardType: settings.macKeyboardType ?? null,
       simKeyTranslatorEnabled: settings.simKeyTranslatorEnabled,
       simKeyRemaps: { ...settings.simKeyRemaps },
-      performanceMode: settings.performanceMode
+      performanceMode: settings.performanceMode,
+      hudDensity: settings.hudDensity,
+      aircraftClassAutoSwitch: settings.aircraftClassAutoSwitch,
+      aircraftClassPresets: sanitizeAircraftClassPresets(settings.aircraftClassPresets)
     },
     scriptConfig: {
       autothrottleResponsiveness: settings.autothrottleResponsiveness,
@@ -356,6 +416,31 @@ function clampNum(value: unknown, fallback: number, min: number, max: number): n
 
 function pickEnum<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+}
+
+const CLASS_GROUPS: readonly AircraftClassGroup[] = ['airliner', 'ga', 'fighter', 'rotorcraft'];
+const HUD_DENSITIES: readonly HudDensity[] = ['full', 'minimal', 'hidden'];
+
+export function sanitizeAircraftClassPresets(
+  raw: unknown
+): Record<AircraftClassGroup, AircraftClassPreset> {
+  const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const result = {} as Record<AircraftClassGroup, AircraftClassPreset>;
+  for (const group of CLASS_GROUPS) {
+    const def = DEFAULT_AIRCRAFT_CLASS_PRESETS[group];
+    const entry = src[group] && typeof src[group] === 'object' ? (src[group] as Record<string, unknown>) : {};
+    result[group] = {
+      hudDensity: entry.hudDensity !== undefined ? pickEnum(entry.hudDensity, HUD_DENSITIES, def.hudDensity ?? 'full') : def.hudDensity,
+      opStability: typeof entry.opStability === 'boolean' ? entry.opStability : def.opStability,
+      checklistEnforceMandatoryGates:
+        typeof entry.checklistEnforceMandatoryGates === 'boolean'
+          ? entry.checklistEnforceMandatoryGates
+          : def.checklistEnforceMandatoryGates,
+      fuelRealisticTanks:
+        typeof entry.fuelRealisticTanks === 'boolean' ? entry.fuelRealisticTanks : def.fuelRealisticTanks
+    };
+  }
+  return result;
 }
 
 export function mergeSettings(
@@ -408,6 +493,11 @@ export function mergeSettings(
       ['off', 'balanced', 'max-fps'] as const,
       DEFAULT_EXTENSION_CONFIG.performanceMode
     ),
+    hudDensity: pickEnum(combined.hudDensity, HUD_DENSITIES, DEFAULT_EXTENSION_CONFIG.hudDensity),
+    aircraftClassAutoSwitch: Boolean(combined.aircraftClassAutoSwitch),
+    aircraftClassPresets: sanitizeAircraftClassPresets(
+      ext.aircraftClassPresets ?? legacy.aircraftClassPresets
+    ),
     autothrottleResponsiveness: clampNum(
       combined.autothrottleResponsiveness,
       DEFAULT_SCRIPT_CONFIG.autothrottleResponsiveness,
@@ -458,4 +548,27 @@ export function mergeSettings(
       ...(scr.realismOptions ?? {})
     }
   };
+}
+
+export const SETTINGS_SCHEMA_VERSION = 2 as const;
+
+export interface ProfileExportEnvelope {
+  schemaVersion: typeof SETTINGS_SCHEMA_VERSION;
+  exportedAt: string;
+  settings: ExtensionSettings;
+}
+
+export function parseProfileImportPayload(raw: unknown): ExtensionSettings {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('Invalid profile JSON: expected an object.');
+  }
+  const obj = raw as Record<string, unknown>;
+  const candidate =
+    (obj.schemaVersion === 1 || obj.schemaVersion === 2 || 'schemaVersion' in obj) &&
+    obj.settings &&
+    typeof obj.settings === 'object' &&
+    !Array.isArray(obj.settings)
+      ? (obj.settings as Partial<ExtensionSettings>)
+      : (obj as Partial<ExtensionSettings>);
+  return mergeSettings(candidate, candidate, null);
 }

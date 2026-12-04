@@ -35,19 +35,35 @@ export function SimBriefCard({
 
   const handleApplyFullPlan = async () => {
     if (!simbriefOfp) return;
+    const applied: string[] = [];
     if (simbriefOfp.waypoints.length > 0) {
       await sendApPpCommand({ type: 'setRoute', waypoints: simbriefOfp.waypoints, source: 'simbrief' }, activeTabId);
+      applied.push(`LNAV (${simbriefOfp.waypoints.length} wpts)`);
     }
     if (simbriefOfp.cruiseAltFt > 0) {
       await sendApPpCommand({ type: 'setAltitude', feet: simbriefOfp.cruiseAltFt }, activeTabId);
+      applied.push(`${simbriefOfp.cruiseAltFt.toLocaleString()} ft`);
+    }
+    if (simbriefOfp.cruiseMach && simbriefOfp.cruiseMach >= 0.45 && simbriefOfp.cruiseMach <= 2.5) {
+      await sendApPpCommand({ type: 'setSpeedMode', mode: 'mach' }, activeTabId);
+      await sendApPpCommand({ type: 'setSpeed', value: simbriefOfp.cruiseMach }, activeTabId);
+      applied.push(`M${simbriefOfp.cruiseMach.toFixed(2)}`);
+    } else if (simbriefOfp.cruiseIasKts && simbriefOfp.cruiseIasKts >= 80) {
+      await sendApPpCommand({ type: 'setSpeedMode', mode: 'kts' }, activeTabId);
+      await sendApPpCommand({ type: 'setSpeed', value: simbriefOfp.cruiseIasKts }, activeTabId);
+      applied.push(`${simbriefOfp.cruiseIasKts} kt`);
     }
     if (simbriefOfp.blockFuelKg > 0) {
       await sendSimAction({ type: 'setFuelKg', kg: simbriefOfp.blockFuelKg }, activeTabId);
+      applied.push(`${simbriefOfp.blockFuelKg.toLocaleString()} kg fuel`);
     }
+    await sendSimAction({ type: 'resetChecklists' }, activeTabId);
+    applied.push('checklists');
     if (simbriefOfp.destination) {
       onSyncDestinationIcao?.(simbriefOfp.destination);
+      applied.push(`EFB ${simbriefOfp.destination}`);
     }
-    onStatusChange('Synced LNAV route, cruise alt, fuel & EFB destination.');
+    onStatusChange(`Loaded OFP to cockpit: ${applied.join(', ')}.`);
   };
 
   return (
@@ -100,7 +116,7 @@ export function SimBriefCard({
               class="btn-sm btn-accent"
               onClick={() => void handleApplyFullPlan()}
             >
-              Apply Full Flight Plan
+              Load OFP to Cockpit
             </button>
             {simbriefOfp.waypoints.length > 0 && (
               <button

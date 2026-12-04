@@ -1,7 +1,9 @@
 import { memo } from 'preact/compat';
+import type { ModulePerfStats } from '../core/module-manager';
+import type { SimCapabilities } from '../core/sim-adapter';
 import { HelpLabel, SETTING_TIPS } from '../shared/help-tip';
 import type { DiagEntry } from '../shared/settings-store';
-import type { ExtensionSettings, OpSyncPolicy, PerformanceMode } from '../types/settings';
+import type { ExtensionSettings, HudDensity, OpSyncPolicy, PerformanceMode } from '../types/settings';
 
 const OP_SYNC_POLICIES: readonly { id: OpSyncPolicy; label: string }[] = [
   { id: 'ask', label: 'Ask' },
@@ -14,6 +16,9 @@ const THRUST_PRESETS = [1, 10, 100, 1000, 10000, 100000, 1000000] as const;
 interface DiagPanelProps {
   settings: ExtensionSettings;
   diags: DiagEntry[];
+  capabilities?: SimCapabilities | null;
+  modulePerf?: ModulePerfStats[];
+  fps?: number;
   onPatchExt?: (patch: Partial<ExtensionSettings>) => void;
   onPatchScript: (patch: Partial<ExtensionSettings>) => void;
   onClearDiags: () => void;
@@ -22,6 +27,9 @@ interface DiagPanelProps {
 export const DiagPanel = memo(function DiagPanel({
   settings,
   diags,
+  capabilities,
+  modulePerf,
+  fps,
   onPatchExt,
   onPatchScript,
   onClearDiags
@@ -131,6 +139,74 @@ export const DiagPanel = memo(function DiagPanel({
               <option value="balanced">Balanced (Retina Cap + Cruise LOD)</option>
               <option value="max-fps">Max FPS (0.75× Scale + No Shadows)</option>
             </select>
+          </div>
+          <div class="field-row">
+            <HelpLabel label="HUD Density (Shift+H)" tip={SETTING_TIPS.hudDensity} />
+            <select
+              aria-label="HUD Density"
+              value={settings.hudDensity}
+              onChange={(e) =>
+                onPatchExt({ hudDensity: (e.target as HTMLSelectElement).value as HudDensity })
+              }
+            >
+              <option value="full">Full Cockpit HUD</option>
+              <option value="minimal">Minimal (Zen Strip)</option>
+              <option value="hidden">Hidden</option>
+            </select>
+          </div>
+        </div>
+      )}
+
+      {capabilities && (
+        <div class="panel-card panel-span-full">
+          <div class="card-header">
+            <span class="section-heading">GeoFS Compatibility Probe</span>
+            <span class="badge">V{capabilities.simMajor ?? '?'} ({capabilities.rawVersion || 'unknown'})</span>
+          </div>
+          <div class="chip-group">
+            {[
+              ['Cesium Viewer', capabilities.hasCesiumViewer],
+              ['Autopilot Bar', capabilities.hasAutopilotBar],
+              ['HUD Anchor', capabilities.hasFlightDataAnchor],
+              ['Anim Values', capabilities.hasAnimationValues],
+              ['setMassProps', capabilities.hasSetMassProps],
+              ['Runways API', capabilities.hasRunwaysApi]
+            ].map(([label, ok]) => (
+              <span key={String(label)} class={`badge ${ok ? 'badge--ok' : 'badge--warn'}`}>
+                {String(label)}: {ok ? 'OK' : 'DEGRADED'}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {modulePerf && modulePerf.length > 0 && (
+        <div class="panel-card panel-span-full">
+          <div class="card-header">
+            <span class="section-heading">Frame Budget &amp; Module Profiler</span>
+            {typeof fps === 'number' && fps > 0 && <span class="badge">{fps} FPS</span>}
+          </div>
+          <div style="display:grid;grid-template-columns:1fr auto auto auto;gap:4px 10px;font-size:11px;align-items:center">
+            <span class="muted-hint">Module</span>
+            <span class="muted-hint" style="text-align:right">Avg</span>
+            <span class="muted-hint" style="text-align:right">Peak</span>
+            <span class="muted-hint" style="text-align:right">Rate</span>
+            {modulePerf.slice(0, 8).map((m) => (
+              <>
+                <span key={`${m.id}-n`} style={m.tripped ? 'color:#ef4444;font-weight:700' : ''}>
+                  {m.name}{m.tripped ? ' (TRIPPED)' : ''}
+                </span>
+                <span key={`${m.id}-a`} style="text-align:right;font-variant-numeric:tabular-nums">
+                  {m.avgMs.toFixed(2)} ms
+                </span>
+                <span key={`${m.id}-m`} style="text-align:right;font-variant-numeric:tabular-nums">
+                  {m.maxMs.toFixed(2)} ms
+                </span>
+                <span key={`${m.id}-r`} class="muted-hint" style="text-align:right">
+                  {m.intervalMs > 0 ? `${m.intervalMs}ms` : 'tick'}
+                </span>
+              </>
+            ))}
           </div>
         </div>
       )}

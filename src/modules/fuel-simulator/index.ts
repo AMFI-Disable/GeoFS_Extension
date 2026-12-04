@@ -560,6 +560,7 @@ export class FuelSimulatorModule implements IModule {
   }
 
   private syncMass(aircraft: GeoFSAircraftInstance, mass: number, manualChange = false): void {
+    if (this.ctx?.sim?.isAircraftReady?.() === false) return;
     const body = aircraft.rigidBody;
     const definition = aircraft.definition;
     if (body !== this.massTarget?.body || definition !== this.massTarget?.definition) this.restoreMass();
@@ -615,10 +616,14 @@ export class FuelSimulatorModule implements IModule {
         // Apply pilot-selected fuel loads exactly. Batch small changes from continuous fuel burn.
         const bodyThreshold = manualChange ? 0 : Math.max(2, this.massTarget.originalMass * 0.01);
         if (!this.massTarget.calledSetMassProps || Math.abs(prevBodyMass - safeMass) > bodyThreshold) {
-          body.setMassProps(safeMass, scaledInertia);
-          this.massTarget.calledSetMassProps = true;
-          this.massTarget.lastBodyMass = safeMass;
-          bodySynced = true;
+          try {
+            body.setMassProps(safeMass, scaledInertia);
+            this.massTarget.calledSetMassProps = true;
+            this.massTarget.lastBodyMass = safeMass;
+            bodySynced = true;
+          } catch {
+            // Ignore transient physics body errors during aircraft load/teardown
+          }
         }
       }
     }
@@ -635,17 +640,27 @@ export class FuelSimulatorModule implements IModule {
   private restoreMass(): void {
     const target = this.massTarget;
     if (target) {
-      if (target.originalDefinitionMass === undefined) delete target.definition.mass;
-      else target.definition.mass = target.originalDefinitionMass;
+      try {
+        if (target.originalDefinitionMass === undefined) delete target.definition.mass;
+        else target.definition.mass = target.originalDefinitionMass;
+      } catch {
+        // Ignore frozen/destroyed definition
+      }
 
+      const activeBody = typeof window !== 'undefined' ? window.geofs?.aircraft?.instance?.rigidBody : undefined;
       if (
         target.calledSetMassProps &&
         target.body &&
+        target.body === activeBody &&
         typeof target.body.setMassProps === 'function' &&
         target.originalMass !== undefined &&
         target.originalInertia
       ) {
-        target.body.setMassProps(target.originalMass, target.originalInertia);
+        try {
+          target.body.setMassProps(target.originalMass, target.originalInertia);
+        } catch {
+          // Ignore stale physics body teardown
+        }
       }
     }
     this.massTarget = undefined;

@@ -80,4 +80,6 @@ if (shouldZip) {
   console.log(`[build] Packaged release/${zipName}`);
 }
 
+await import('./build-userscripts.mjs');
+
 console.log('[build] GeoFS Extension dist/ built successfully.');

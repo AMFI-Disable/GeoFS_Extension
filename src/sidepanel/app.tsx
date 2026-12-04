@@ -362,6 +362,9 @@ export function App() {
         <DiagPanel
           settings={settings}
           diags={diags}
+          capabilities={live?.capabilities}
+          modulePerf={live?.modulePerf}
+          fps={live?.fps}
           onPatchExt={patchExt}
           onPatchScript={patchScript}
           onClearDiags={() => setDiags([])}

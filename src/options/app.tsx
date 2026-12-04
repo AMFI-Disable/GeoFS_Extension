@@ -45,11 +45,15 @@ import type { AircraftCategory, AircraftProfile } from '../types/module';
 import {
   DEFAULT_SETTINGS,
   FLIGHT_MODE_PRESETS,
+  SETTINGS_SCHEMA_VERSION,
   normalizeModuleMutualExclusion,
+  parseProfileImportPayload,
   splitSettings,
+  type AircraftClassGroup,
   type CalibratorPreset,
   type ExtensionSettings,
   type FlightModePresetId,
+  type HudDensity,
   type ImageryProviderMode,
   type KeybindConfig,
   type KeyboardOsProfile,
@@ -66,11 +70,19 @@ const KEYBIND_LABELS: Record<keyof KeybindConfig, string> = {
   toggleAutothrottle: 'Toggle Autothrottle',
   toggleOpEngines: 'Toggle OP Engines',
   toggleHud: 'Toggle Shared HUD',
+  toggleHudDensity: 'Cycle HUD Density',
   toggleFpv: 'Toggle Flight Path Vector',
   toggleChecklist: 'Open / Advance Checklists',
   toggleLandingLights: 'Toggle Landing & Taxi Lights',
   toggleSlewMode: 'Toggle FSX Slew Mode'
 };
+
+const AIRCRAFT_CLASS_GROUPS: ReadonlyArray<{ id: AircraftClassGroup; label: string }> = [
+  { id: 'airliner', label: 'Airliner (Twin / Quad)' },
+  { id: 'ga', label: 'GA / Turboprop' },
+  { id: 'fighter', label: 'Fighter / Supersonic' },
+  { id: 'rotorcraft', label: 'Rotorcraft / Heli' }
+];
 
 function catalogSpecToProfile(spec: StaticAircraftSpec & { id: string }): AircraftProfile {
   const parsed = parseAircraftOverride({ vSpeeds: spec.vSpeeds });
@@ -514,6 +526,20 @@ export function App() {
                   <option value="max-fps">Max FPS (0.75× Scale + No Shadows)</option>
                 </select>
               </div>
+              <div class="field-row">
+                <HelpLabel label="HUD Density" tip={SETTING_TIPS.hudDensity} />
+                <select
+                  aria-label="HUD Density"
+                  value={settings.hudDensity}
+                  onChange={(e) =>
+                    patchExt({ hudDensity: (e.target as HTMLSelectElement).value as HudDensity })
+                  }
+                >
+                  <option value="full">Full Cockpit HUD</option>
+                  <option value="minimal">Minimal (Zen Strip)</option>
+                  <option value="hidden">Hidden</option>
+                </select>
+              </div>
             </div>
 
             <div class="panel-card">
@@ -637,9 +663,79 @@ export function App() {
             </div>
 
             <div class="panel-card">
+              <div class="section-heading">Aircraft Class Auto-Presets</div>
+              <label class="switch-row">
+                <HelpLabel label="Auto-Switch on Aircraft Change" tip={SETTING_TIPS.aircraftClassAutoSwitch} />
+                <input
+                  type="checkbox"
+                  checked={settings.aircraftClassAutoSwitch}
+                  onChange={(e) =>
+                    patchExt({ aircraftClassAutoSwitch: (e.target as HTMLInputElement).checked })
+                  }
+                />
+              </label>
+              <div class="field-col" style="gap:6px;margin-top:4px">
+                {AIRCRAFT_CLASS_GROUPS.map(({ id, label }) => {
+                  const preset = settings.aircraftClassPresets?.[id] ?? {};
+                  const updatePreset = (patch: Partial<typeof preset>) =>
+                    patchExt({
+                      aircraftClassPresets: {
+                        ...settings.aircraftClassPresets,
+                        [id]: { ...preset, ...patch }
+                      }
+                    });
+                  return (
+                    <div
+                      key={id}
+                      style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:4px 0;border-top:1px solid var(--border)"
+                    >
+                      <strong style="font-size:11px">{label}</strong>
+                      <div class="chip-group" style="align-items:center">
+                        <select
+                          aria-label={`${label} HUD Density`}
+                          value={preset.hudDensity ?? 'full'}
+                          onChange={(e) =>
+                            updatePreset({ hudDensity: (e.target as HTMLSelectElement).value as HudDensity })
+                          }
+                        >
+                          <option value="full">HUD: Full</option>
+                          <option value="minimal">HUD: Minimal</option>
+                          <option value="hidden">HUD: Hidden</option>
+                        </select>
+                        <button
+                          type="button"
+                          class={`chip-btn ${preset.opStability ? 'active' : ''}`}
+                          onClick={() => updatePreset({ opStability: !preset.opStability })}
+                        >
+                          SAS
+                        </button>
+                        <button
+                          type="button"
+                          class={`chip-btn ${preset.checklistEnforceMandatoryGates ? 'active' : ''}`}
+                          onClick={() =>
+                            updatePreset({ checklistEnforceMandatoryGates: !preset.checklistEnforceMandatoryGates })
+                          }
+                        >
+                          Gates
+                        </button>
+                        <button
+                          type="button"
+                          class={`chip-btn ${preset.fuelRealisticTanks ? 'active' : ''}`}
+                          onClick={() => updatePreset({ fuelRealisticTanks: !preset.fuelRealisticTanks })}
+                        >
+                          Tanks
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div class="panel-card">
               <div class="section-heading">Profile Backup &amp; Share (JSON)</div>
               <div class="muted-hint" style="margin-bottom:8px;">
-                Export your modules, keybindings, realism toggles, and custom aircraft overrides to a shareable JSON file, or import a saved profile.
+                Export your modules, keybindings, realism toggles, and custom aircraft overrides to a validated JSON file, or import a saved profile.
               </div>
               <div class="chip-group">
                 <button
@@ -648,7 +744,15 @@ export function App() {
                   onClick={() =>
                     triggerDownload(
                       `geofs-extension-profile-${new Date().toISOString().slice(0, 10)}.json`,
-                      JSON.stringify(settings, null, 2),
+                      JSON.stringify(
+                        {
+                          schemaVersion: SETTINGS_SCHEMA_VERSION,
+                          exportedAt: new Date().toISOString(),
+                          settings
+                        },
+                        null,
+                        2
+                      ),
                       'application/json'
                     )
                   }
@@ -667,10 +771,10 @@ export function App() {
                       const reader = new FileReader();
                       reader.onload = () => {
                         try {
-                          const parsed = JSON.parse(String(reader.result || '{}')) as Partial<ExtensionSettings>;
-                          const merged = mergeExtensionPatch(DEFAULT_SETTINGS, parsed);
-                          setSettings(merged);
-                          const { extensionConfig, scriptConfig } = splitSettings(merged);
+                          const parsed = JSON.parse(String(reader.result || '{}'));
+                          const validated = parseProfileImportPayload(parsed);
+                          setSettings(validated);
+                          const { extensionConfig, scriptConfig } = splitSettings(validated);
                           void saveExtensionPatch(extensionConfig);
                           void saveScriptPatch(scriptConfig);
                           setUpdateStatus(`Imported profile "${file.name}"`);
@@ -683,6 +787,23 @@ export function App() {
                     }}
                   />
                 </label>
+                <button
+                  type="button"
+                  class="btn-sm"
+                  onClick={() => {
+                    if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+                      if (!window.confirm('Reset all GeoFS Extension settings to factory defaults?')) return;
+                    }
+                    const reset = mergeExtensionPatch(DEFAULT_SETTINGS, {});
+                    setSettings(reset);
+                    const { extensionConfig, scriptConfig } = splitSettings(reset);
+                    void saveExtensionPatch(extensionConfig);
+                    void saveScriptPatch(scriptConfig);
+                    setUpdateStatus('All settings reset to defaults.');
+                  }}
+                >
+                  Reset All to Defaults
+                </button>
               </div>
             </div>
           </div>

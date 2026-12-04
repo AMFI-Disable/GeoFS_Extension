@@ -344,7 +344,11 @@ export class OverpoweredEnginesModule implements IModule {
     const aircraft = window.geofs?.aircraft?.instance;
     const settings = this.ctx?.getSettings();
     if (aircraft !== this.aircraft) {
-      this.restore();
+      try {
+        this.restore();
+      } catch {
+        // Ignore stale aircraft part/definition restoration errors during switch
+      }
       this.sas.reset();
       if (this.aircraft) {
         this.thrustEnabled = false;
@@ -354,8 +358,12 @@ export class OverpoweredEnginesModule implements IModule {
       }
       this.aircraft = aircraft;
     }
-    if (!aircraft || !settings || telemetry.crashed) {
-      this.restore();
+    if (!aircraft || !settings || telemetry.crashed || this.ctx?.sim?.isAircraftReady?.() === false) {
+      try {
+        this.restore();
+      } catch {
+        // Ignore stale aircraft teardown errors
+      }
       return;
     }
 

@@ -1,4 +1,6 @@
 import { AIRCRAFT_OVERRIDE_PREFIX, parseAircraftOverride } from '../core/aircraft-profile';
+import type { ModulePerfStats } from '../core/module-manager';
+import type { SimCapabilities } from '../core/sim-adapter';
 import type { ApPpCommand, ApPpSnapshot } from '../modules/autopilot-pp/types';
 import type { AircraftProfile } from '../types/module';
 import {
@@ -62,6 +64,9 @@ export interface LiveTelemetrySummary {
   radar?: RadarSnapshot | null;
   lastLanding?: { vsFpm: number; stars: number; grade: string; timestamp: number } | null;
   lastTranslation?: { source: string; targetKey: string; ts: number } | null;
+  capabilities?: SimCapabilities | null;
+  modulePerf?: ModulePerfStats[];
+  fps?: number;
 }
 
 export interface DiagEntry {
@@ -119,6 +124,9 @@ export function mergeExtensionPatch(
     keybindings: patch.keybindings ? { ...current.keybindings, ...patch.keybindings } : current.keybindings,
     simKeyRemaps: patch.simKeyRemaps ? { ...patch.simKeyRemaps } : current.simKeyRemaps,
     aircraftOverrides: patch.aircraftOverrides ?? current.aircraftOverrides,
+    aircraftClassPresets: patch.aircraftClassPresets
+      ? { ...current.aircraftClassPresets, ...patch.aircraftClassPresets }
+      : current.aircraftClassPresets,
     failureSystemChances: patch.failureSystemChances
       ? { ...current.failureSystemChances, ...patch.failureSystemChances }
       : current.failureSystemChances,
@@ -464,6 +472,7 @@ export type SimActionCommand =
   | { type: 'toggleCheatsheet' }
   | { type: 'refuelFull' }
   | { type: 'setFuelKg'; kg: number }
+  | { type: 'resetChecklists' }
   | { type: 'openEmergencyQrh' };
 
 export async function sendSimAction(action: SimActionCommand, preferredTabId?: number): Promise<boolean> {

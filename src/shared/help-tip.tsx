@@ -15,6 +15,10 @@ export const SETTING_TIPS: Record<string, string> = {
     'Automatically translates Mac-friendly key combinations into the PC keys GeoFS expects (like PageUp/PageDown for throttle and Delete).',
   performanceMode:
     'Reduces GPU/Cesium lag on Retina/high-res displays via resolutionScale capping and cruise-altitude terrain LOD. Off leaves GeoFS rendering untouched.',
+  hudDensity:
+    'Full shows all cockpit tabs. Minimal collapses the HUD into a compact top telemetry strip (Shift+H to cycle). Hidden conceals all HUD overlays.',
+  aircraftClassAutoSwitch:
+    'Automatically applies your class preset (HUD density, SAS stability, checklists, realistic tanks) whenever you switch between Airliner, GA, Fighter, or Rotorcraft.',
 
   // Autothrottle & OP-SYNC
   autothrottleResponsiveness:

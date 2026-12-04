@@ -1,12 +1,26 @@
 import type { FlightTelemetry, IModule, ModuleContext, SimMajorVersion } from '../types/module';
 import type { ExtensionSettings } from '../types/settings';
 
+export interface ModulePerfStats {
+  id: string;
+  name: string;
+  avgMs: number;
+  maxMs: number;
+  ticks: number;
+  intervalMs: number;
+  tripped: boolean;
+}
+
 export class ModuleManager {
   private registry = new Map<string, IModule>();
   private active = new Set<string>();
   private eventBus = new Map<string, Set<(detail: unknown) => void>>();
   private consecutiveErrors = new Map<string, number>();
   private lastUpdateMs = new Map<string, number>();
+  private perfAvgMs = new Map<string, number>();
+  private perfMaxMs = new Map<string, number>();
+  private perfTicks = new Map<string, number>();
+  private trippedModules = new Set<string>();
   private readonly maxConsecutiveErrors = 5;
 
   private settingsUpdate = Promise.resolve();
@@ -85,6 +99,10 @@ export class ModuleManager {
     try {
       this.consecutiveErrors.delete(id);
       this.lastUpdateMs.delete(id);
+      this.perfAvgMs.delete(id);
+      this.perfMaxMs.delete(id);
+      this.perfTicks.delete(id);
+      this.trippedModules.delete(id);
       await mod.init(ctx);
       this.active.add(id);
     } catch (err) {
@@ -101,6 +119,9 @@ export class ModuleManager {
     if (!mod || !this.active.has(id)) return;
     this.consecutiveErrors.delete(id);
     this.lastUpdateMs.delete(id);
+    this.perfAvgMs.delete(id);
+    this.perfMaxMs.delete(id);
+    this.perfTicks.delete(id);
 
     try {
       await mod.destroy();
@@ -126,8 +147,16 @@ export class ModuleManager {
         }
         this.lastUpdateMs.set(id, telemetry.timestamp);
       }
+      const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
       try {
         mod.update(telemetry);
+        const dt = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+        const prevAvg = this.perfAvgMs.get(id) ?? 0;
+        const nextAvg = prevAvg === 0 ? dt : prevAvg * 0.85 + dt * 0.15;
+        this.perfAvgMs.set(id, nextAvg);
+        const prevMax = this.perfMaxMs.get(id) ?? 0;
+        if (dt > prevMax) this.perfMaxMs.set(id, dt);
+        this.perfTicks.set(id, (this.perfTicks.get(id) ?? 0) + 1);
         this.consecutiveErrors.set(id, 0);
       } catch (err) {
         const count = (this.consecutiveErrors.get(id) ?? 0) + 1;
@@ -141,6 +170,7 @@ export class ModuleManager {
         }
         if (count >= this.maxConsecutiveErrors) {
           this.active.delete(id);
+          this.trippedModules.add(id);
           this.consecutiveErrors.delete(id);
           try {
             void mod.destroy();
@@ -157,6 +187,30 @@ export class ModuleManager {
         }
       }
     }
+  }
+
+  public getPerfStats(): ModulePerfStats[] {
+    const stats: ModulePerfStats[] = [];
+    for (const [id, mod] of this.registry) {
+      if (!this.active.has(id) && !this.trippedModules.has(id)) continue;
+      stats.push({
+        id,
+        name: mod.name,
+        avgMs: Number((this.perfAvgMs.get(id) ?? 0).toFixed(3)),
+        maxMs: Number((this.perfMaxMs.get(id) ?? 0).toFixed(3)),
+        ticks: this.perfTicks.get(id) ?? 0,
+        intervalMs: mod.updateIntervalMs ?? 0,
+        tripped: this.trippedModules.has(id)
+      });
+    }
+    stats.sort((a, b) => b.avgMs - a.avgMs);
+    return stats;
+  }
+
+  public resetPerfStats(): void {
+    this.perfAvgMs.clear();
+    this.perfMaxMs.clear();
+    this.perfTicks.clear();
   }
 
   public async destroyAll(): Promise<void> {

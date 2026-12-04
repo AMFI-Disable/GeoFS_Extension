@@ -254,12 +254,14 @@ export class GateSpawnerModule implements IModule {
         status.textContent = 'Select a gate first.';
         return;
       }
+      this.ctx?.groundOps?.acquire('gate-spawn');
       if (spawnAtGate(gate)) {
         this.ctx?.anchors.showToast(`Spawned at gate ${gateLabel(gate)}`);
         status.textContent = `Parked at ${gateLabel(gate)}.`;
       } else {
-        status.textContent = 'Aircraft not ready to place.';
+        status.textContent = 'Aircraft not ready yet.';
       }
+      this.ctx?.groundOps?.release('gate-spawn');
     });
 
     root.append(topRow, gateFilterInput, chipsRow, select, spawnBtn, status);

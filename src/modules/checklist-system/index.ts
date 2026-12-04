@@ -274,6 +274,19 @@ export class ChecklistSystemModule implements IModule {
         context.onEvent<{ type?: string }>('sim:action', (action) => {
           if (action?.type === 'toggleChecklist') {
             cyclePhase();
+          } else if (action?.type === 'resetChecklists') {
+            this.manualDone.clear();
+            this.activePhase = 0;
+            this.lastRender = '';
+            try {
+              localStorage.setItem(
+                'geofs_ext_checklist_state',
+                JSON.stringify({ activePhase: 0, showGuide: this.showGuide })
+              );
+            } catch {
+              // ignore storage errors
+            }
+            context.anchors.showToast('Checklists reset to PRE-T/O');
           } else if (action?.type === 'openEmergencyQrh' && this.emergencies.size > 0) {
             this.activePhase = 4;
             this.lastRender = '';

@@ -194,6 +194,11 @@ export class AutopilotPlusModule implements IModule {
         this.emitSnapshot(true);
       })
     );
+    this.unmounts.push(
+      context.onEvent<ApPpCommand>('autopilot-pp:command', (cmd) => {
+        if (cmd) this.handleCommand(cmd);
+      })
+    );
     context.emitEvent('failure:request-active');
 
     this.renderPad();
@@ -307,6 +312,22 @@ export class AutopilotPlusModule implements IModule {
           break;
         case 'disengage':
           this.disengage();
+          break;
+        case 'setAthrOnly':
+          if (cmd.enabled) {
+            this.lateralMode = 'off';
+            this.verticalMode = 'off';
+            if (this.speedMode === 'off') {
+              this.speedMode = 'kts';
+              if (this.lastTelemetry) this.seedThrottleFromTelemetry(this.lastTelemetry);
+            }
+            this.engage();
+          } else {
+            this.speedMode = 'off';
+            if (this.lateralMode === 'off' && this.verticalMode === 'off') {
+              this.disengage();
+            }
+          }
           break;
         case 'toggle':
           this.toggleMaster();

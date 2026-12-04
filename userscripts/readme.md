@@ -1,24 +1,36 @@
-# GeoFS Legacy Userscripts
+# GeoFS Unified Userscripts (V3.9 & V4.0)
 
-> [!CAUTION]
-> **Educational And Fair-Play Disclaimer**: `GeoFS_Extension` is an open-source, client-side flight instrumentation and realism enhancement suite intended strictly for educational and single-player simulation enjoyment. It does **not** bypass GeoFS subscriptions, ad-reward entitlements, multiplayer server rules, or platform access controls.
+Version-agnostic Tampermonkey userscripts compiled directly from `src/domains/` and `src/userscript-shim/standalone-host.ts`.
 
-This folder preserves the standalone Tampermonkey/Greasemonkey `.user.js` scripts for reference and manual installation if you prefer individual scripts instead of the unified Chrome extension.
+## Directory Layout
 
-Most pilots should install the unified **GeoFS Extension** instead — it bundles every feature below into one automatically synced package with cleaner controls and full support for both GeoFS V3.9 and V4.0. See the [Main README](../readme.md) to get started.
+- [addon-pack.user.js](addon-pack.user.js) — Complete 5-domain flight deck bundle (`flight-control`, `flight-deck`, `systems-realism`, `ground-ops`, `visuals-cesium`).
+- `modules/` — Individual standalone module scripts:
+  - [autothrottle.user.js](modules/autothrottle.user.js)
+  - [checklist-system.user.js](modules/checklist-system.user.js)
+  - [failure-simulator.user.js](modules/failure-simulator.user.js)
+  - [flight-path-vector.user.js](modules/flight-path-vector.user.js)
+  - [fuel-simulator.user.js](modules/fuel-simulator.user.js)
+  - [information-display.user.js](modules/information-display.user.js)
+  - [landing-statistics.user.js](modules/landing-statistics.user.js)
+  - [overpowered-engines.user.js](modules/overpowered-engines.user.js)
+  - [realism-pack.user.js](modules/realism-pack.user.js)
+  - [satellite-imagery.user.js](modules/satellite-imagery.user.js) (GeoFS V3.9 only)
 
-## Available Versions
+> [!NOTE]
+> The legacy `v3.9/` and `v4.0/` directories, along with the obsolete `core-library` and `design-system` userscripts, have been retired. All unified scripts detect GeoFS V3.9 vs. V4.0 automatically at runtime via `SimAdapter.getMajorVersion()`.
 
-| Simulator Version | Folder | Description | Docs |
-| :--- | :--- | :--- | :--- |
-| **GeoFS V3.9** (`www.geo-fs.com`) | [`v3.9`](v3.9/readme.md) | 13 standalone scripts designed for GeoFS V3.9 | [README](v3.9/readme.md) · [Changelog](../changelog.md) |
-| **GeoFS V4.0** (`beta.geo-fs.com`) | [`v4.0`](v4.0/readme.md) | 12 standalone scripts ported for GeoFS V4.0 | [README](v4.0/readme.md) · [Changelog](../changelog.md) |
+## Runtime Bridge & Lifecycle Guarantees
 
-## How To Use A Standalone Userscript
+- **Automatic Extension Delegation**: If the `GeoFS_Extension` Chrome extension (`window.__geofsExt`) is active, `addon-pack.user.js` yields cleanly, `autothrottle.user.js` delegates to AP++ (`setAthrOnly`), and unregistered external modules attach via `registerExternalPlugin()` with zero duplicate timers or HUD nodes.
+- **Shared Standalone Runtime**: When running without the extension, all installed userscripts share a single `window.__geofsStandaloneRuntime` (`TickScheduler` with `document.hidden` / `geofs.pause` throttling, `RuntimeHost` two-phase `onAircraftTeardown` / `onAircraftReady`, `AircraftMutationRegistry` LIFO rollback, and `CesiumStageManager` WebGL context-loss recovery).
 
-1. Install a browser userscript manager such as **Tampermonkey** or **Violentmonkey**.
-2. Open the [`v3.9`](v3.9/readme.md) or [`v4.0`](v4.0/readme.md) folder matching the GeoFS version you fly.
-3. Click any `.user.js` file you want to use, view its **Raw** file on GitHub, and confirm installation in your userscript manager.
-4. Load GeoFS and make sure you do **not** run legacy userscripts at the same time as the unified Chrome extension, or their HUD panels may overlap.
+## Installation & Build
 
-[Back To Main README](../readme.md) · [MIT License](../license)
+1. Install **Tampermonkey** (or Violentmonkey).
+2. Install either [addon-pack.user.js](addon-pack.user.js) **or** individual scripts from `modules/`.
+3. To rebuild all userscripts from source:
+
+```sh
+npm run build:userscripts
+```

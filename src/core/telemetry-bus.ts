@@ -25,7 +25,7 @@ export class TelemetryBus {
     this.lastTickMs = performance.now();
     const loop = (now: number) => {
       const isHidden = typeof document !== 'undefined' && document.hidden;
-      const isPaused = Boolean(window.geofs?.pause);
+      const isPaused = typeof window !== 'undefined' && Boolean(window.geofs?.pause);
       if ((isHidden || isPaused) && now - this.lastIdleDispatchMs < 250) {
         this.rafId = requestAnimationFrame(loop);
         return;
@@ -37,14 +37,18 @@ export class TelemetryBus {
       if (!isHidden && !isPaused && rawDt > 0.001 && rawDt < 0.25) {
         this.fps = this.fps * 0.9 + (1 / rawDt) * 0.1;
       }
-      const snapshot = this.sim.buildTelemetrySnapshot(dt, this.simMajor);
-      this.lastSnapshot = snapshot;
-      for (const listener of this.listeners) {
-        try {
-          listener(snapshot);
-        } catch (err) {
-          console.error('[GeoFS Extension] Telemetry subscriber error:', err);
+      try {
+        const snapshot = this.sim.buildTelemetrySnapshot(dt, this.simMajor);
+        this.lastSnapshot = snapshot;
+        for (const listener of this.listeners) {
+          try {
+            listener(snapshot);
+          } catch (err) {
+            console.error('[GeoFS Extension] Telemetry subscriber error:', err);
+          }
         }
+      } catch (err) {
+        console.error('[GeoFS Extension] Telemetry snapshot error:', err);
       }
       this.rafId = requestAnimationFrame(loop);
     };

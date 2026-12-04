@@ -98,4 +98,5 @@ export type ApPpCommand =
   | { type: 'holdPresent'; axis: 'alt' | 'hdg' | 'spd' | 'all' }
   | { type: 'setLandingArm'; armed: boolean }
   | { type: 'setEnvelopeProtection'; enabled: boolean }
-  | { type: 'setHoverMode'; enabled: boolean };
+  | { type: 'setHoverMode'; enabled: boolean }
+  | { type: 'setAthrOnly'; enabled: boolean };

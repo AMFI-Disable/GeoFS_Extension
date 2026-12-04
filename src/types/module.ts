@@ -3,9 +3,15 @@ import type { AudioEngine } from '../core/audio-engine';
 import type { AnchorManager } from '../core/anchor-manager';
 import type { KeybindManager } from '../core/keybind-manager';
 import type { VSpeeds } from '../core/aircraft-profile';
+import type { AircraftMutationRegistry } from '../core/mutation-registry';
+import type { CesiumStageManager } from '../core/cesium-stage-manager';
+import type { TickTier } from '../core/tick-scheduler';
+import type { GroundOpsCoordinator } from '../domains/ground-ops/ground-ops-coordinator';
+import type { AirportNavService } from '../domains/flight-deck/airport-nav-service';
 import type { ExtensionSettings } from './settings';
 
 export type SimMajorVersion = 3 | 4;
+export type DomainId = 'flight-control' | 'flight-deck' | 'systems-realism' | 'ground-ops' | 'visuals-cesium';
 
 export const AIRCRAFT_CATEGORIES = [
   'ga-piston', 'turboprop', 'airliner-twin', 'airliner-quad', 'fighter',
@@ -71,6 +77,10 @@ export interface ModuleContext {
   audio: AudioEngine;
   anchors: AnchorManager;
   keybinds: KeybindManager;
+  mutations?: AircraftMutationRegistry;
+  cesium?: CesiumStageManager;
+  groundOps?: GroundOpsCoordinator;
+  airportNav?: AirportNavService;
   getAudioUrl?: (file: string) => string | undefined;
   getAssetUrl?: (file: string) => string | undefined;
   emitDiag?: (code: string, payload?: unknown) => void;
@@ -84,12 +94,16 @@ export interface IModule {
   readonly id: string;
   readonly name: string;
   readonly description: string;
+  readonly domain?: DomainId;
+  readonly tickTier?: TickTier;
   readonly supportedMajors: readonly SimMajorVersion[];
   readonly defaultEnabled: boolean;
   readonly updateIntervalMs?: number;
 
   init(context: ModuleContext): Promise<void> | void;
   update?(telemetry: FlightTelemetry): void;
+  onAircraftTeardown?(prevProfile: AircraftProfile | null): void;
+  onAircraftReady?(profile: AircraftProfile): void;
   onSettingsChange?(settings: ExtensionSettings): void;
   destroy(): Promise<void> | void;
 }

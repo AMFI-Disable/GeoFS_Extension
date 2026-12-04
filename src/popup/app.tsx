@@ -25,6 +25,7 @@ import {
   type CalibratorPreset,
   type ExtensionSettings,
   type FlightModePresetId,
+  type HudDensity,
   type LandingRecord,
   type PerformanceMode,
   type ThemeMode
@@ -311,6 +312,23 @@ export function App() {
                 <option value="off">Off (Native)</option>
                 <option value="balanced">Balanced (Retina Cap + LOD)</option>
                 <option value="max-fps">Max FPS (0.75× + No Shadows)</option>
+              </select>
+            </div>
+
+            <div class="module-row" style="cursor:default">
+              <span>HUD Density</span>
+              <select
+                aria-label="HUD Density"
+                value={settings.hudDensity}
+                onChange={(e) => {
+                  const hudDensity = (e.target as HTMLSelectElement).value as HudDensity;
+                  setSettings((p) => ({ ...p, hudDensity }));
+                  void saveExtensionPatch({ hudDensity }).then(setSettings);
+                }}
+              >
+                <option value="full">Full Cockpit HUD</option>
+                <option value="minimal">Minimal (Zen Strip)</option>
+                <option value="hidden">Hidden</option>
               </select>
             </div>
           </div>

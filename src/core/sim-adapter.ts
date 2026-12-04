@@ -50,6 +50,18 @@ export function classifyAircraft(name: string, mass: number, engineCount: number
   return 'ga-piston';
 }
 
+export interface SimCapabilities {
+  simMajor: SimMajorVersion | null;
+  rawVersion: string;
+  hasCesiumViewer: boolean;
+  hasAutopilotBar: boolean;
+  hasFlightDataAnchor: boolean;
+  hasAnimationValues: boolean;
+  hasSetMassProps: boolean;
+  hasRunwaysApi: boolean;
+  probedAt: string;
+}
+
 export class SimAdapter {
   private lastAcRef: GeoFSAircraftInstance | undefined;
   private lastDefinition: GeoFSAircraftInstance['definition'];
@@ -69,6 +81,38 @@ export class SimAdapter {
 
   public getMajorVersion(): SimMajorVersion | null {
     return parseSimMajor(window.geofs?.version);
+  }
+
+  public isAircraftReady(): boolean {
+    const ac = typeof window !== 'undefined' ? window.geofs?.aircraft?.instance : undefined;
+    if (!ac) return false;
+    const rawId = ac.id ?? ac.aircraftRecord?.id;
+    if (rawId == null || !ac.definition) return false;
+    const lla = ac.llaLocation;
+    if (lla !== undefined && (!Array.isArray(lla) || lla.length < 2 || !Number.isFinite(lla[0]) || !Number.isFinite(lla[1]))) {
+      return false;
+    }
+    if ((ac.object3d as { destroyed?: boolean } | undefined)?.destroyed) {
+      return false;
+    }
+    return true;
+  }
+
+  public probeCapabilities(): SimCapabilities {
+    const geofs = typeof window !== 'undefined' ? window.geofs : undefined;
+    const ac = geofs?.aircraft?.instance as { setMassProps?: unknown; definition?: { setMassProps?: unknown } } | undefined;
+    const hasDoc = typeof document !== 'undefined';
+    return {
+      simMajor: this.getMajorVersion(),
+      rawVersion: String(geofs?.version ?? ''),
+      hasCesiumViewer: Boolean(geofs?.api?.viewer?.scene),
+      hasAutopilotBar: hasDoc && Boolean(document.querySelector('.geofs-autopilot-bar')),
+      hasFlightDataAnchor: hasDoc && Boolean(document.querySelector('.geofs-ui-bottom, .geofs-ui-right, #geofs-ui-3dview, body')),
+      hasAnimationValues: Boolean(geofs?.animation?.values),
+      hasSetMassProps: typeof ac?.setMassProps === 'function' || typeof ac?.definition?.setMassProps === 'function',
+      hasRunwaysApi: Boolean(geofs?.runways?.nearRunways),
+      probedAt: new Date().toISOString()
+    };
   }
 
   public isNight(): boolean {

@@ -340,7 +340,7 @@ export class RealismPackModule implements IModule {
       this.restoreAircraft();
       this.aircraft = aircraft;
     }
-    if (!aircraft || !values || telemetry.paused || telemetry.crashed) {
+    if (!aircraft || !values || telemetry.paused || telemetry.crashed || this.ctx?.sim?.isAircraftReady?.() === false) {
       if (this.stage) this.stage.enabled = false;
       return;
     }
@@ -619,15 +619,26 @@ export class RealismPackModule implements IModule {
   }
 
   private resetAircraftSounds(): void {
-    this.aircraftSounds?.restore();
+    try {
+      this.aircraftSounds?.restore();
+    } catch {
+      // Ignore audio teardown errors on destroyed aircraft
+    }
     this.aircraftSounds = undefined;
     this.checkedAircraftSounds = false;
   }
 
   private restoreAircraft(): void {
-    for (const restore of this.restores.reverse()) restore();
+    const list = this.restores.reverse();
     this.restores = [];
     this.captured = new WeakMap();
+    for (const restore of list) {
+      try {
+        restore();
+      } catch {
+        // Isolate stale aircraft/3D model references during aircraft switch
+      }
+    }
     this.spoilerArmed = false;
     this.spinSample = undefined;
     this.next777Impulse = 0;

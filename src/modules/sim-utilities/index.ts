@@ -45,7 +45,13 @@ export class SimUtilitiesModule implements IModule {
 
     this.pushbackEventHandler = (e: Event) => {
       const mode = ((e as CustomEvent<{ mode?: PushbackMode }>).detail?.mode ?? 'off') as PushbackMode;
-      this.pushback.setMode(mode);
+      if (mode === 'off') {
+        this.pushback.setMode('off');
+        this.ctx?.groundOps?.release('pushback');
+      } else {
+        this.ctx?.groundOps?.acquire('pushback', () => this.pushback.setMode('off'));
+        this.pushback.setMode(mode);
+      }
       this.ctx?.anchors.showToast(mode === 'off' ? 'Pushback Stopped' : `Pushback: ${mode.toUpperCase()}`);
     };
     this.shortcutEventHandler = () => {
@@ -53,6 +59,13 @@ export class SimUtilitiesModule implements IModule {
     };
     this.walkaroundEventHandler = () => {
       const on = this.walkaround.toggle();
+      if (on) {
+        this.ctx?.groundOps?.acquire('walkaround', () => {
+          if (this.walkaround.isActive()) this.walkaround.toggle();
+        });
+      } else {
+        this.ctx?.groundOps?.release('walkaround');
+      }
       this.ctx?.anchors.showToast(on ? 'Walkaround ON (WASD)' : 'Walkaround OFF');
     };
     window.addEventListener('geofs-ext:pushback', this.pushbackEventHandler);
@@ -104,13 +117,18 @@ export class SimUtilitiesModule implements IModule {
     this.cameraReset.setEnabled(isCameraResetEnabled(options));
     const slewEnabled = isSlewEnabled(options);
     if (slewEnabled && !this.slewMode.isActive()) {
+      this.ctx?.groundOps?.acquire('slew', () => {
+        if (this.slewMode.isActive()) this.slewMode.deactivate();
+      });
       this.slewMode.activate();
     } else if (!slewEnabled && this.slewMode.isActive()) {
       this.slewMode.deactivate();
+      this.ctx?.groundOps?.release('slew');
     }
   }
 
   public update(telemetry: FlightTelemetry): void {
+    this.ctx?.groundOps?.onTelemetry(telemetry);
     if (telemetry.paused || telemetry.crashed) return;
     if (isSlewEnabled(this.ctx?.getSettings().realismOptions)) {
       this.slewMode.update(telemetry);
