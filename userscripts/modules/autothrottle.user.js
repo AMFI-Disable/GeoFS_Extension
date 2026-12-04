@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GeoFS Autothrottle
 // @namespace    https://github.com/AMFI-Disable/GeoFS_Extension
-// @version      0.4.1
+// @version      0.5.0
 // @description  PID speed/Mach hold, landing retard, and AP++ A/THR delegation (V3.9 & V4.0)
 // @author       AMFI-Disable
 // @match        https://*.geo-fs.com/geofs.php*

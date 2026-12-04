@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GeoFS Satellite Imagery
 // @namespace    https://github.com/AMFI-Disable/GeoFS_Extension
-// @version      0.4.1
+// @version      0.5.0
 // @description  Configurable Esri, Bing, OSM, and custom map tiles (GeoFS V3.9)
 // @author       AMFI-Disable
 // @match        https://*.geo-fs.com/geofs.php*

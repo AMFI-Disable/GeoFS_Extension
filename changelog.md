@@ -7,21 +7,28 @@
 
 ## [Unreleased]
 
+---
+
+## [0.5.0] - 2026-12-04
+
 ### Added
 
-- **Performance Optimizer (`PerformanceMode`)**: Added opt-in `'off' | 'balanced' | 'max-fps'` rendering optimization (`PerformanceOptimizer`) with automatic Retina `resolutionScale` capping, FPS hysteresis (`< 28` / `> 40` FPS), cruise-altitude terrain LOD adjustment (`maximumScreenSpaceError` above `15,000 ft`), and shadow/FXAA reduction in `max-fps` mode with exact baseline restoration when disabled or unloaded.
-- **Performance Mode Controls**: Added `Performance Mode` selector to Popup, Side Panel, and Options UI.
+- **Core Runtime Overhaul (`src/core/`)**: Added `RuntimeHost` (two-phase `onAircraftTeardown` -> `onAircraftReady` lifecycle + `window.__geofsExt.registerExternalPlugin`), `TickScheduler` (`frame`/`fast`/`medium`/`slow` tiers, pause/hidden throttling, error boundaries), `AircraftMutationRegistry` (LIFO guarded rollbacks), `CesiumStageManager` (WebGL context-loss recovery), and `PerformanceGovernor`.
+- **5-Domain Architecture (`src/domains/`)**: Consolidated all 14 builtin modules into `flight-control` (adding `AP++` `setAthrOnly` mode), `flight-deck` (backed by shared `AirportNavService`), `systems-realism`, `ground-ops` (backed by mutually exclusive `GroundOpsCoordinator`), and `visuals-cesium`.
+- **Unified Userscripts (`userscripts/`)**: Replaced legacy `v3.9/` and `v4.0/` directories and `_standalone` scripts with version-agnostic `userscripts/addon-pack.user.js` and 10 `userscripts/modules/*.user.js` bundles built via `scripts/build-userscripts.mjs` and `src/userscript-shim/standalone-host.ts` with automatic `window.__geofsExt` delegation.
+- **Minimalistic HUD Mode & Diagnostics**: Added `hudDensity` (`full` | `minimal` | `hidden`, `Shift+H`), `SimAdapter.probeCapabilities()` compatibility probe, and `ModuleManager` per-module tick budget profiler in Side Panel `OP / Diag`.
+- **Workflow & Presets**: Added `aircraftClassAutoSwitch` class presets (`airliner`, `ga`, `fighter`, `rotorcraft`), SimBrief **Load OFP to Cockpit** (`cruiseMach`/`cruiseIasKts` + `resetChecklists`), and `schemaVersion: 2` JSON profile export/import/reset.
+- **Performance Optimizer (`PerformanceMode`)**: Added opt-in `'off' | 'balanced' | 'max-fps'` rendering optimization with Retina `resolutionScale` capping, FPS hysteresis (`< 28` / `> 40` FPS), cruise-altitude terrain LOD adjustment, and exact baseline restoration.
+- **Dedicated Keyboard Translator Workspace**: Added `src/shared/keyboard-workspace.tsx` and modularized `src/core/keystroke/` (`v4-catalog.ts`, `presets.ts`, `engine.ts`) cataloging all 47 verified GeoFS V4.0 keyboard actions with Press-to-Record rebinding, conflict detection, and live `FIRED` feedback.
+- **Test Suites**: Added [`tests/keyboard-translator-v4.test.ts`](tests/keyboard-translator-v4.test.ts), [`tests/performance-optimizer.test.ts`](tests/performance-optimizer.test.ts), [`tests/next-step-improvements.test.ts`](tests/next-step-improvements.test.ts), [`tests/aircraft-switch-resilience.test.ts`](tests/aircraft-switch-resilience.test.ts), [`tests/architecture-overhaul.test.ts`](tests/architecture-overhaul.test.ts), and [`tests/userscript-shim.test.ts`](tests/userscript-shim.test.ts) (16 test files, 155 unit tests).
 
 ### Changed
 
-- **Addon Hotpath Optimization**: Throttled `TelemetryBus` to `250 ms` when paused or hidden, gated `SimAdapter.isCrashed()` DOM fallback queries to `250 ms` with cached element references, skipped `collectRadarSnapshot()` when paused or hidden, throttled `FuelSimulator` (`200 ms`), `FailureSimulator` (`500 ms`), and `GateSpawner` (`500 ms`) ticks, dirty-checked HUD/Fuel DOM writes, cached `Autopilot++` native input refs and `InformationDisplay` panel elements, skipped offscreen runway projection when drawers are hidden, hoisted reusable `Cesium.Cartesian3` scratch vectors in `FlightPathVector`, and paused Popup/Options polling while `document.hidden`.
+- **Addon Hotpath Optimization**: Throttled `TelemetryBus` to `250 ms` when paused or hidden, gated `SimAdapter.isCrashed()` DOM fallback queries, skipped `collectRadarSnapshot()` when paused or hidden, throttled `FuelSimulator`/`FailureSimulator`/`GateSpawner` ticks, dirty-checked HUD/Fuel DOM writes, cached native input/panel refs, hoisted scratch `Cesium.Cartesian3` vectors, and paused Popup/Options polling while `document.hidden`.
 
-- Added a dedicated, independent **Keyboard Translator** workspace (`src/shared/keyboard-workspace.tsx`, Options tab `2. Keyboard Translator`, Side Panel `Keys` tab, and Popup header shortcut) cataloging all 47 verified native GeoFS V4.0 keyboard actions across 7 categories with search, Press-to-Record rebinding, conflict detection, live `FIRED` feedback, and one-click reset.
-- Added [`tests/keyboard-translator-v4.test.ts`](tests/keyboard-translator-v4.test.ts) verifying all 47 GeoFS V4.0 catalog actions, all 18 native-first default mappings (including macOS Option dead-key glyphs), `Shift`/`Ctrl` modifier-leak protection, native/`Cmd+` passthrough, and conflict detection.
+### Fixed
 
-### Changed
-
-- Modularized the Keyboard Translator into `src/core/keystroke/` (`v4-catalog.ts`, `presets.ts`, `engine.ts`) with a native-first preset (`=`/`-` for all-engine throttle, `Alt+`/`Shift+` on `=`/`-` for left/right throttles, `Alt+ArrowUp`/`ArrowDown`/`Enter` for elevator trim, and `Alt+1`–`9` for MacBook camera angles), preserving all 29 native single-key GeoFS V4.0 controls untouched while protecting `controls.shiftKeyPressed` / `controlKeyPressed` from modifier leakage.
+- **Aircraft-Switch Resilience**: Added `SimAdapter.isAircraftReady()`, `try/catch` RAF resilience in `TelemetryBus`, guarded `FuelSimulator` `setMassProps` against destroyed `rigidBody` instances, and isolated teardown errors in `RealismPack`, `FailureSimulator`, and `OverpoweredEngines`.
 
 ---
 

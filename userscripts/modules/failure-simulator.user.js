@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GeoFS Failure Simulator
 // @namespace    https://github.com/AMFI-Disable/GeoFS_Extension
-// @version      0.4.1
+// @version      0.5.0
 // @description  Modal failure probabilities, QRH override, and recovery rolls (V3.9 & V4.0)
 // @author       AMFI-Disable
 // @match        https://*.geo-fs.com/geofs.php*

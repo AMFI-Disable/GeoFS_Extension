@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GeoFS Flight Path Vector
 // @namespace    https://github.com/AMFI-Disable/GeoFS_Extension
-// @version      0.4.1
+// @version      0.5.0
 // @description  Cesium 3D velocity vector reticle and glideslope widget (V3.9 & V4.0)
 // @author       AMFI-Disable
 // @match        https://*.geo-fs.com/geofs.php*

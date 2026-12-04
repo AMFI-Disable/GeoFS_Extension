@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GeoFS Landing Statistics
 // @namespace    https://github.com/AMFI-Disable/GeoFS_Extension
-// @version      0.4.1
+// @version      0.5.0
 // @description  1-5 star flight debrief, touchdown scorecard, and logbook (V3.9 & V4.0)
 // @author       AMFI-Disable
 // @match        https://*.geo-fs.com/geofs.php*

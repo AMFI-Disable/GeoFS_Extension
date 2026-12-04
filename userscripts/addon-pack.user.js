@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GeoFS Extension Addon Pack (Unified V3.9 & V4.0)
 // @namespace    https://github.com/AMFI-Disable/GeoFS_Extension
-// @version      0.4.1
+// @version      0.5.0
 // @description  Unified 5-domain GeoFS flight deck suite with automatic GeoFS_Extension bridge detection.
 // @author       AMFI-Disable
 // @match        https://*.geo-fs.com/geofs.php*

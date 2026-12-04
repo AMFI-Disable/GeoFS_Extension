@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GeoFS Checklist System
 // @namespace    https://github.com/AMFI-Disable/GeoFS_Extension
-// @version      0.4.1
+// @version      0.5.0
 // @description  4-gate mandatory checks, situational guides, and QRH (V3.9 & V4.0)
 // @author       AMFI-Disable
 // @match        https://*.geo-fs.com/geofs.php*

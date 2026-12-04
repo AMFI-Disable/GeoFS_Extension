@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GeoFS Realism Pack
 // @namespace    https://github.com/AMFI-Disable/GeoFS_Extension
-// @version      0.4.1
+// @version      0.5.0
 // @description  G-force shaders, camera shake, 737/777/A320 SFX, GPWS, and wing flex (V3.9 & V4.0)
 // @author       AMFI-Disable
 // @match        https://*.geo-fs.com/geofs.php*
