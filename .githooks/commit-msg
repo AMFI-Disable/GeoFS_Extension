@@ -1,0 +1,13 @@
+#!/bin/sh
+MSG_FILE="$1"
+FIRST_LINE=$(head -n1 "$MSG_FILE" | tr -d '\r\n')
+
+if echo "$FIRST_LINE" | grep -qE '^Merge '; then
+  exit 0
+fi
+
+if ! echo "$FIRST_LINE" | grep -qE '^[a-z]+: [a-z0-9]+ [a-z0-9]+ [a-z0-9]+$'; then
+  echo "Error: commit message must match '^[a-z]+: [a-z0-9]+ [a-z0-9]+ [a-z0-9]+$' (prefix + 3 lowercase alphanumeric words)." >&2
+  echo "Got: '$FIRST_LINE'" >&2
+  exit 1
+fi

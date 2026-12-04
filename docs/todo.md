@@ -59,6 +59,6 @@ Track individual V4 checks and their live evidence in the [V4 verification check
 
 ## Parity Boundaries
 
-- Preserve the archived userscripts in `userscripts/v3.9/` and `userscripts/v4.0/`. Keep all ports on the shared telemetry bus and ensure effects are cleanly reversible via live toggles.
+- Keep unified userscripts in `userscripts/` (`addon-pack.user.js` and `modules/*.user.js`) built from `src/domains/` with automatic `window.__geofsExt` delegation. Keep all modules on the shared `RuntimeHost` / `TickScheduler` lifecycle and ensure effects are cleanly reversible via live toggles.
 - GeoFS V3 imagery parity covers providers and settings the user can legitimately access while preserving GeoFS entitlement checks and ad-reward controls.
 - Keep landing records local inside Chrome extension storage without external third-party telemetry uploads.

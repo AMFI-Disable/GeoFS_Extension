@@ -1,0 +1,9 @@
+#!/bin/sh
+UPPER=$(git diff --cached --name-only --diff-filter=ACMR | grep -vE '^(CNAME|dist/[^/]+/assets/)' | grep '[A-Z]')
+if [ -n "$UPPER" ]; then
+  echo "Error: uppercase staged paths violate check.md:" >&2
+  echo "$UPPER" >&2
+  exit 1
+fi
+
+npm run typecheck

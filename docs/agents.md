@@ -109,9 +109,9 @@ Every commit message must strictly match the format `type: word1 word2 word3`:
 - **OS-Aware Keybindings**: Auto-detect macOS vs. Windows/Linux for modifier formatting and guard against firing while typing in inputs.
 - **Preact Popup**: Keep the popup UI in TypeScript + Preact (`src/popup/`).
 
-### Legacy Userscripts Preservation
+### Unified Userscripts Pipeline
 
-- Keep archived standalone `.user.js` scripts in `userscripts/v3.9/` and `userscripts/v4.0/` intact until the Chrome Extension reaches full feature parity and the user approves their removal.
+- Generate version-agnostic Tampermonkey scripts in `userscripts/` (`addon-pack.user.js` and `modules/*.user.js`) via `npm run build:userscripts` (`scripts/build-userscripts.mjs`), backed by `src/userscript-shim/standalone-host.ts` and `window.__geofsExt` delegation.
 
 ---
 

@@ -12,7 +12,7 @@
 ![Platform](https://img.shields.io/badge/Platform-GeoFS%20V3%20%26%20V4-informational?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 
-[Roadmap](docs/roadmap.md) · [To-Do](docs/todo.md) · [Changelog](changelog.md) · [Legacy Userscripts](userscripts/readme.md) · [Security Policy](security.md) · [MIT License](license)
+[Roadmap](docs/roadmap.md) · [To-Do](docs/todo.md) · [Changelog](changelog.md) · [Unified Userscripts](userscripts/readme.md) · [Security Policy](security.md) · [MIT License](license)
 
 </div>
 
@@ -39,10 +39,10 @@
 
 **GeoFS Extension** combines all standalone GeoFS flight addons into a single lightweight Chrome extension designed to feel right at home inside both **GeoFS V3.9** (`www.geo-fs.com`) and **GeoFS V4.0** (`beta.geo-fs.com`).
 
-- **One Install, Zero Script Conflicts**: Replace a dozen separate userscripts with one coordinated package managed from your browser toolbar across **5 categories** (*Flight Control & Avionics*, *Flight Deck & Operations*, *Environment & Visuals*, *Immersion & Failures*, and *Utilities & QoL*).
-- **Built-In Cockpit Style**: Matches GeoFS's native dark glass HUD panels and autopilot bar buttons with Day/Night automatic theming.
-- **Fly Any Aircraft**: Includes aircraft-aware speed profiles, fuel weights, and step-by-step checklists for light props, airliners, fighters, supersonic jets, and helicopters.
-- **Turn Features On Or Off Live**: Enable only the addons you want during a flight without reloading your browser.
+- **One Install, Zero Script Conflicts**: Replace a dozen separate userscripts with one coordinated package built on a shared `RuntimeHost` (`TickScheduler`, `AircraftMutationRegistry`, `CesiumStageManager`, `PerformanceGovernor`) across **5 consolidated domains** (`flight-control`, `flight-deck`, `systems-realism`, `ground-ops`, `visuals-cesium`).
+- **Built-In Cockpit Style & Minimal HUD Mode**: Matches GeoFS's native dark glass HUD panels and autopilot bar buttons with Day/Night automatic theming, plus `Shift + H` **HUD Density** cycling (`Full` -> `Minimal Zen Strip` -> `Hidden`) and opt-in **Performance Mode** (`Balanced` / `Max FPS`).
+- **Fly Any Aircraft With Auto-Presets**: Includes aircraft-aware speed profiles, fuel weights, step-by-step checklists, optional **Aircraft Class Auto-Presets** (`Airliner`, `GA`, `Fighter`, `Rotorcraft`), and **Schema v2** JSON profile backup/import/reset.
+- **Diagnostics & Live Updates**: Built-in **GeoFS Compatibility Probe**, per-module **Frame Budget Profiler**, and live module hot-toggling without reloading your browser.
 
 ---
 
@@ -99,6 +99,7 @@ Once loaded into GeoFS, you control the suite from four clean places:
 | Toggle Autothrottle | `Alt + A` | `⌥ + A` |
 | Toggle Overpowered Engines Card | `Alt + O` | `⌥ + O` |
 | Toggle Shared HUD | `Alt + H` | `⌥ + H` |
+| Cycle HUD Density (`Full` / `Minimal` / `Hidden`) | `Shift + H` | `⇧ + H` |
 | Toggle Flight Path Vector | `Alt + F` | `⌥ + F` |
 | Open Checklists Tab / Advance Gate | `Alt + C` | `⌥ + C` |
 | Toggle Landing & Taxi Lights | `Alt + L` | `⌥ + L` |
@@ -111,12 +112,12 @@ All shortcuts can be rebound in **Full Settings**, which automatically warns you
 
 ---
 
-## Legacy Userscripts
+## Unified Userscripts
 
-If you prefer installing single standalone `.user.js` scripts with Tampermonkey instead of the unified Chrome extension, archived copies for both simulator generations are kept in [`userscripts/`](userscripts/readme.md):
+If you prefer installing standalone `.user.js` scripts with Tampermonkey instead of the Chrome extension, version-agnostic V3.9 & V4.0 builds compiled from `src/domains/` are maintained in [`userscripts/`](userscripts/readme.md):
 
-- **GeoFS V3.9 Scripts**: [`userscripts/v3.9/`](userscripts/v3.9/readme.md) · [Changelog](changelog.md)
-- **GeoFS V4.0 Scripts**: [`userscripts/v4.0/`](userscripts/v4.0/readme.md) · [Changelog](changelog.md)
+- **All-In-One Bundle**: [`userscripts/addon-pack.user.js`](userscripts/addon-pack.user.js)
+- **Individual Modules**: [`userscripts/modules/`](userscripts/readme.md) (automatically yield or delegate to `window.__geofsExt` when the Chrome extension is active)
 
 ---
 
@@ -125,11 +126,11 @@ If you prefer installing single standalone `.user.js` scripts with Tampermonkey 
 | Folder | Contents |
 | :--- | :--- |
 | [`docs/`](docs/live-verification-guide.md) | [Roadmap & Awaiting Planes](docs/roadmap.md), [Parity & Post-Verification To-Do](docs/todo.md), [Live Verification Guide](docs/live-verification-guide.md), and [Agent Guide](docs/agents.md). |
-| [`userscripts/`](userscripts/readme.md) | Archived standalone `.user.js` scripts organized into [`v3.9`](userscripts/v3.9/readme.md) and [`v4.0`](userscripts/v4.0/readme.md) (with individual scripts under `modules/`). |
-| `src/` | Unified TypeScript & Preact source code for the Chrome Extension (`core/`, `modules/`, `popup/`, `sidepanel/`, `options/`, `background/`, `content/`). |
+| [`userscripts/`](userscripts/readme.md) | Unified version-agnostic Tampermonkey builds ([`addon-pack.user.js`](userscripts/addon-pack.user.js) + `modules/*.user.js`). |
+| `src/` | TypeScript & Preact source code (`core/`, `domains/`, `modules/`, `userscript-shim/`, `popup/`, `sidepanel/`, `options/`, `background/`, `content/`). |
 | `public/` | Extension manifest, icons, cockpit audio files, and `FPV` visual assets. |
 | `tests/` | Automated unit, contract, and Playwright Chromium verification suites. |
-| `scripts/` | Build and release packaging script (`build.mjs`). |
+| `scripts/` | Build, userscript compilation, and policy verification scripts (`build.mjs`, `build-userscripts.mjs`, `verify-policy.mjs`). |
 
 ---
 
@@ -148,6 +149,7 @@ Developers and testers can build and verify the extension locally with Node.js:
 
 ```bash
 npm ci
+npm run check:policy
 npm run typecheck
 npm test
 npm run build

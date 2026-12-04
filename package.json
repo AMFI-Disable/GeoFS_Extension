@@ -6,6 +6,8 @@
   "description": "Unified Manifest V3 Chrome Extension for GeoFS V3.x and V4.x",
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "check:policy": "node scripts/verify-policy.mjs",
+    "prepare": "git config core.hooksPath .githooks || true",
     "test": "vitest run",
     "test:e2e": "node tests/e2e/run-e2e.mjs",
     "build": "node scripts/build.mjs",

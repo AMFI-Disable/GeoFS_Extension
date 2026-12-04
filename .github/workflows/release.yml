@@ -20,12 +20,19 @@ jobs:
           cache: npm
 
       - run: npm ci
+      - run: npm run check:policy
       - run: npm run typecheck
       - run: npm test
       - run: npm run package
+      - name: Generate SHA-256 Checksum
+        run: |
+          cd release
+          sha256sum *.zip > "$(ls *.zip).sha256"
 
-      - name: Attach Release ZIP
+      - name: Attach Release Assets
         uses: softprops/action-gh-release@v3
         with:
-          files: release/*.zip
+          files: |
+            release/*.zip
+            release/*.zip.sha256
           generate_release_notes: false
