@@ -625,6 +625,22 @@ export const HUD_STYLES = `
         font-weight: 700;
         cursor: pointer;
       }
+      .geofs-ext-minimal-badge {
+        border-radius: 10px;
+        padding: 2px 7px;
+        font-family: Helvetica, Arial, sans-serif;
+        font-size: 10px;
+        font-weight: 700;
+        border: 1px solid rgba(56, 189, 248, 0.5);
+        background: rgba(14, 116, 144, 0.35);
+        color: #7dd3fc;
+      }
+      .geofs-ext-minimal-badge--emergency {
+        border-color: #ef4444;
+        background: rgba(239, 68, 68, 0.25);
+        color: #fca5a5;
+        cursor: pointer;
+      }
       html[data-geofs-ext-hud-density="minimal"] #flightDataDisplay,
       html[data-geofs-ext-hud-density="minimal"] #hudMinimizeBtn,
       html[data-geofs-ext-hud-density="minimal"] #geofs-failure-pill,

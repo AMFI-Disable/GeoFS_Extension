@@ -86,6 +86,7 @@ describe('HUD Density & Minimal Strip', () => {
       type: '',
       className: '',
       textContent: '',
+      style: { display: '' },
       setAttribute: vi.fn(),
       addEventListener: vi.fn()
     };
@@ -110,7 +111,7 @@ describe('HUD Density & Minimal Strip', () => {
     anchors.setHudDensity('minimal');
     expect(attrs.get('data-geofs-ext-hud-density')).toBe('minimal');
     expect(anchors.isHudCompactOrHidden()).toBe(true);
-    expect(createCount).toBe(3);
+    expect(createCount).toBe(4);
 
     // Initial text was set during creation (1 write). Updating with new string increments once.
     const baselineWrites = stripTextWrites;

@@ -388,6 +388,29 @@ import {
           anchors.updateMinimalHud(
             `IAS ${Math.round(telemetry.kias)} kt · ALT ${Math.round(telemetry.altitude).toLocaleString()} ft · HDG ${String(Math.round(telemetry.heading)).padStart(3, '0')}° · VS ${vsSign}${Math.round(telemetry.vs)} fpm · ${apTag}`
           );
+          const emergencyAlert =
+            liveState.activeFailures.size > 0
+              ? `QRH: ${liveState.activeFailures.size} FAIL`
+              : null;
+          let approachBadge: string | null = null;
+          if (!telemetry.groundContact && telemetry.aglFeet > 0 && telemetry.aglFeet < 2500) {
+            const vref = telemetry.aircraft?.vSpeeds?.Vref;
+            const gsText =
+              typeof telemetry.glideslopeDeviation === 'number' && Number.isFinite(telemetry.glideslopeDeviation)
+                ? ` · GS ${telemetry.glideslopeDeviation >= 0 ? '+' : ''}${telemetry.glideslopeDeviation.toFixed(1)}°`
+                : '';
+            approachBadge = vref ? `APP Vref ${Math.round(vref)} kt${gsText}` : `APP ${Math.round(telemetry.aglFeet)} ft AGL${gsText}`;
+          }
+          anchors.setMinimalContext({
+            approachBadge,
+            emergencyAlert,
+            onEmergencyClick: () => {
+              anchors.setHudDensity('full');
+              settings = mergePatch({ hudDensity: 'full' });
+              postToPage({ type: 'GEOFS_EXT_SETTINGS_PATCH', patch: { hudDensity: 'full' } });
+              manager.emit('sim:action', { type: 'openEmergencyQrh' });
+            }
+          });
         }
         postLiveTelemetry(telemetry);
       });

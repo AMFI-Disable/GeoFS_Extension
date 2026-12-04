@@ -24,9 +24,17 @@ export class RuntimeHost {
   private lastProfile: AircraftProfile | null = null;
   private pendingTeardown = false;
   private capabilities: SimCapabilities;
+  private onLiveryApplied = (e: Event): void => {
+    const detail = (e as CustomEvent<unknown>).detail ?? null;
+    this.opts.emitDiag?.('LIVERY_APPLIED', detail);
+    this.opts.manager.emit('sim:livery-applied', detail);
+  };
 
   constructor(private readonly opts: RuntimeHostOptions) {
     this.capabilities = opts.sim.probeCapabilities();
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('geofs:livery-applied', this.onLiveryApplied);
+    }
   }
 
   public getCapabilities(): SimCapabilities {
@@ -111,6 +119,9 @@ export class RuntimeHost {
   }
 
   public destroy(): void {
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      window.removeEventListener('geofs:livery-applied', this.onLiveryApplied);
+    }
     this.opts.mutations.rollbackAll();
     this.opts.cesium.disposeAll();
     this.opts.governor.destroy();

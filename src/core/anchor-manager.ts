@@ -53,7 +53,10 @@ export class AnchorManager {
   private hudDensity: HudDensity = 'full';
   private minimalStripEl: HTMLDivElement | null = null;
   private minimalStripTextEl: HTMLSpanElement | null = null;
+  private minimalContextEl: HTMLButtonElement | null = null;
   private lastMinimalText = '';
+  private lastMinimalContextKey = '';
+  private onMinimalEmergencyClick: (() => void) | null = null;
   private onHudDensityChange: ((density: HudDensity) => void) | null = null;
   private nextZIndex = 10010;
 
@@ -121,6 +124,32 @@ export class AnchorManager {
     this.minimalStripTextEl.textContent = text;
   }
 
+  public setMinimalContext(ctx: {
+    approachBadge?: string | null;
+    emergencyAlert?: string | null;
+    onEmergencyClick?: () => void;
+  }): void {
+    if (this.hudDensity !== 'minimal') return;
+    this.ensureMinimalStrip();
+    if (!this.minimalContextEl) return;
+    this.onMinimalEmergencyClick = ctx.onEmergencyClick ?? null;
+    const isEmergency = Boolean(ctx.emergencyAlert);
+    const label = ctx.emergencyAlert || ctx.approachBadge || '';
+    const key = `${isEmergency ? 'E' : 'A'}:${label}`;
+    if (key === this.lastMinimalContextKey) return;
+    this.lastMinimalContextKey = key;
+    if (!label) {
+      this.minimalContextEl.style.display = 'none';
+      this.minimalContextEl.textContent = '';
+      return;
+    }
+    this.minimalContextEl.style.display = 'inline-block';
+    this.minimalContextEl.textContent = label;
+    this.minimalContextEl.className = isEmergency
+      ? 'geofs-ext-minimal-badge geofs-ext-minimal-badge--emergency'
+      : 'geofs-ext-minimal-badge';
+  }
+
   private ensureMinimalStrip(): void {
     if (typeof document === 'undefined' || !document.body || this.minimalStripEl) return;
     const strip = document.createElement('div');
@@ -129,6 +158,15 @@ export class AnchorManager {
     const textEl = document.createElement('span');
     textEl.className = 'geofs-ext-minimal-text';
     textEl.textContent = this.lastMinimalText || 'IAS -- kt · ALT -- ft · HDG ---° · VS 0 fpm';
+
+    const contextEl = document.createElement('button');
+    contextEl.type = 'button';
+    contextEl.className = 'geofs-ext-minimal-badge';
+    contextEl.style.display = 'none';
+    contextEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.onMinimalEmergencyClick?.();
+    });
 
     const expandBtn = document.createElement('button');
     expandBtn.type = 'button';
@@ -141,10 +179,11 @@ export class AnchorManager {
       this.onHudDensityChange?.('full');
     });
 
-    strip.append(textEl, expandBtn);
+    strip.append(textEl, contextEl, expandBtn);
     document.body.appendChild(strip);
     this.minimalStripEl = strip;
     this.minimalStripTextEl = textEl;
+    this.minimalContextEl = contextEl;
   }
 
   public mountControl(id: string, zone: AnchorZone, el: HTMLElement): () => void {
@@ -1203,7 +1242,10 @@ export class AnchorManager {
     this.minimalStripEl?.remove();
     this.minimalStripEl = null;
     this.minimalStripTextEl = null;
+    this.minimalContextEl = null;
     this.lastMinimalText = '';
+    this.lastMinimalContextKey = '';
+    this.onMinimalEmergencyClick = null;
     document.getElementById('geofs-ext-toasts')?.remove();
     for (const zone of ['top', 'bottom', 'right', 'corner', 'autopilot']) {
       document.getElementById(`geofs-ext-zone-${zone}`)?.remove();
