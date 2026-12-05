@@ -1,5 +1,10 @@
 import { HUD_STYLES } from './hud-styles';
 import {
+  NATIVE_GEOFS_OBSTACLE_SELECTORS,
+  resolveNonOverlappingRect,
+  type HudRect
+} from './hud-collision';
+import {
   TAB_ORDER,
   applyDockPresetStyles as applyDockPreset,
   createDefaultHudTabsState,
@@ -48,6 +53,8 @@ export class AnchorManager {
   private bodyObserver: MutationObserver | null = null;
   private reconcileTimer: ReturnType<typeof setTimeout> | undefined;
   private resizeListener: (() => void) | null = null;
+  private collisionTimer: ReturnType<typeof setTimeout> | undefined;
+  private observedObstacles = new Set<HTMLElement>();
   private hudMinimized = false;
   private hudHidden = false;
   private hudDensity: HudDensity = 'full';
@@ -72,8 +79,32 @@ export class AnchorManager {
     if (typeof document === 'undefined') return;
     this.loadHudState();
     this.injectStyles();
+    this.syncNativeThemeTokens();
     this.setupViewportGuards();
     this.ensureHud();
+    this.reconcileHudCollisions();
+  }
+
+  public syncNativeThemeTokens(): void {
+    if (typeof document === 'undefined' || typeof getComputedStyle !== 'function' || typeof document.querySelector !== 'function') {
+      return;
+    }
+    const rootStyle = document.documentElement.style;
+    const sample =
+      document.querySelector<HTMLElement>('.geofs-autopilot-bar') ??
+      document.querySelector<HTMLElement>('.geofs-ui-bottom') ??
+      document.querySelector<HTMLElement>('.geofs-preference-list') ??
+      document.querySelector<HTMLElement>('.geofs-f-standard-ui');
+    if (sample) {
+      const cs = getComputedStyle(sample);
+      if (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') {
+        rootStyle.setProperty('--geofs-native-bar-bg', cs.backgroundColor);
+      }
+      if (cs.borderColor) {
+        rootStyle.setProperty('--geofs-native-bar-border', cs.borderColor);
+      }
+    }
+    rootStyle.setProperty('--geofs-native-accent', '#0d5f8d');
   }
 
   public setTheme(theme: 'dark' | 'light'): void {
@@ -114,6 +145,7 @@ export class AnchorManager {
     } else if (this.minimalStripEl) {
       this.minimalStripEl.style.display = 'none';
     }
+    this.reconcileHudCollisions();
   }
 
   public updateMinimalHud(text: string): void {
@@ -213,6 +245,7 @@ export class AnchorManager {
 
   public reconcileAutopilotBar(): void {
     if (typeof document === 'undefined') return;
+    this.syncNativeThemeTokens();
     const host = document.querySelector('.geofs-autopilot-bar') as HTMLElement | null;
     if (host) {
       for (const [id, zone] of this.mountedZones) {
@@ -349,6 +382,7 @@ export class AnchorManager {
     this.bringToFront(this.hudRoot);
     this.syncEdgeHandle();
     this.clampElementToViewport(this.hudRoot);
+    this.reconcileHudCollisions();
     this.renderHudMenu();
   }
 
@@ -448,6 +482,7 @@ export class AnchorManager {
     if (this.hudRoot) {
       this.applyDockPresetStyles(this.hudRoot, preset);
       this.syncEdgeHandle();
+      this.reconcileHudCollisions();
       this.clampElementToViewport(this.hudRoot);
     }
     this.renderHudMenu();
@@ -651,18 +686,115 @@ export class AnchorManager {
     }
   }
 
+  public reconcileHudCollisions(): void {
+    if (typeof document === 'undefined' || typeof window === 'undefined' || typeof document.querySelectorAll !== 'function') {
+      return;
+    }
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    if (vw <= 0 || vh <= 0) return;
+
+    // Phase 1: Batch all DOM reads (native GeoFS obstacles + visible extension floating panels)
+    const obstacles: HudRect[] = [];
+    const seen = new Set<HTMLElement>();
+    for (const sel of NATIVE_GEOFS_OBSTACLE_SELECTORS) {
+      const nodes = document.querySelectorAll<HTMLElement>(sel);
+      for (const node of nodes) {
+        if (seen.has(node) || node.closest('#flightDataDisplay, .geofs-ext-detached-panel, #geofs-ext-minimal-strip')) {
+          continue;
+        }
+        seen.add(node);
+        if (this.resizeObserver && !this.observedObstacles.has(node)) {
+          this.observedObstacles.add(node);
+          this.resizeObserver.observe(node);
+        }
+        const style = typeof getComputedStyle === 'function' ? getComputedStyle(node) : null;
+        if (style && (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0')) {
+          continue;
+        }
+        const rect = node.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          obstacles.push({ left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+        }
+      }
+    }
+
+    const targets: Array<{ el: HTMLElement; rect: HudRect; centeredStrip: boolean }> = [];
+    const candidates: Array<{ el: HTMLElement | null; centeredStrip: boolean }> = [
+      { el: this.hudRoot && !this.hudHidden && this.hudDensity === 'full' ? this.hudRoot : null, centeredStrip: false },
+      { el: this.minimalStripEl && this.hudDensity === 'minimal' ? this.minimalStripEl : null, centeredStrip: true },
+      ...Array.from(this.detachedPanels.values()).map((d) => ({ el: d.el, centeredStrip: false })),
+      { el: document.getElementById('statsCard'), centeredStrip: false },
+      { el: document.getElementById('fail-btn'), centeredStrip: false }
+    ];
+
+    for (const item of candidates) {
+      const el = item.el;
+      if (!el || !el.isConnected) continue;
+      if (el.classList.contains('addonpack-card') && !el.classList.contains('active')) continue;
+      if (el.style.display === 'none') continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      targets.push({
+        el,
+        rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+        centeredStrip: item.centeredStrip
+      });
+    }
+
+    // Phase 2: Compute non-overlapping positions in memory
+    const placedObstacles = [...obstacles];
+    const writes: Array<{ el: HTMLElement; left: number; top: number; centeredStrip: boolean }> = [];
+
+    for (const target of targets) {
+      const resolved = resolveNonOverlappingRect(target.rect, placedObstacles, { width: vw, height: vh }, 8);
+      if (resolved.shifted) {
+        writes.push({ el: target.el, left: resolved.left, top: resolved.top, centeredStrip: target.centeredStrip });
+      }
+      placedObstacles.push({
+        left: resolved.left,
+        top: resolved.top,
+        width: target.rect.width,
+        height: target.rect.height
+      });
+    }
+
+    // Phase 3: Batch all DOM writes
+    for (const w of writes) {
+      w.el.style.top = `${w.top}px`;
+      w.el.style.bottom = 'auto';
+      if (!w.centeredStrip) {
+        w.el.style.left = `${w.left}px`;
+        w.el.style.right = 'auto';
+      }
+    }
+  }
+
   private clampAll(): void {
     for (const el of this.trackedElements) {
       this.clampElementToViewport(el);
     }
+    this.reconcileHudCollisions();
   }
 
   private setupViewportGuards(): void {
     if (typeof window === 'undefined') return;
     if (typeof ResizeObserver !== 'undefined' && !this.resizeObserver) {
       this.resizeObserver = new ResizeObserver((entries) => {
+        let shouldReconcile = false;
         for (const entry of entries) {
-          this.clampElementToViewport(entry.target as HTMLElement);
+          const target = entry.target as HTMLElement;
+          if (this.trackedElements.has(target)) {
+            this.clampElementToViewport(target);
+          } else {
+            shouldReconcile = true;
+          }
+        }
+        if (shouldReconcile && this.collisionTimer === undefined) {
+          this.collisionTimer = setTimeout(() => {
+            this.collisionTimer = undefined;
+            this.reconcileHudCollisions();
+          }, 60);
         }
       });
     }
@@ -1217,6 +1349,9 @@ export class AnchorManager {
   public destroy(): void {
     clearTimeout(this.reconcileTimer);
     this.reconcileTimer = undefined;
+    clearTimeout(this.collisionTimer);
+    this.collisionTimer = undefined;
+    this.observedObstacles.clear();
     this.bodyObserver?.disconnect();
     this.bodyObserver = null;
     for (const cleanup of Array.from(this.dragCleanups)) cleanup();

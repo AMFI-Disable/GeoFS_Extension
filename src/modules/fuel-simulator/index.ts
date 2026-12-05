@@ -279,8 +279,8 @@ export class FuelSimulatorModule implements IModule {
     el.innerHTML = `
       <div>
         <div style="display:flex;justify-content:space-between;align-items:baseline;">
-          <span style="font-size:10px;color:#aaaaaa;text-transform:uppercase;">Fuel Quantity</span>
-          <strong data-role="pct" style="font-size:18px;font-weight:700;color:#ffffff;">--%</strong>
+          <span style="font-size:10px;color:var(--geofs-ext-muted,#94a3b8);text-transform:uppercase;">Fuel Quantity</span>
+          <strong data-role="pct" style="font-family:var(--geofs-ext-font-mono,'SFMono-Regular',Consolas,Menlo,monospace);font-variant-numeric:tabular-nums;font-size:18px;font-weight:700;color:var(--geofs-ext-fg,#f8fafc);">--%</strong>
         </div>
         <div class="geofs-ext-fuel-bar-track"><div data-role="bar-fill" class="geofs-ext-fuel-bar-fill" style="width:100%;"></div></div>
       </div>
@@ -305,7 +305,7 @@ export class FuelSimulatorModule implements IModule {
         <button type="button" class="geofs-ext-fuel-btn" data-role="fuelDynamicSfc" title="${FUEL_OPTIONS[0][2]}">${FUEL_OPTIONS[0][1]}</button>
         <button type="button" class="geofs-ext-fuel-btn" data-role="fuelRealisticTanks" title="${FUEL_OPTIONS[1][2]}">${FUEL_OPTIONS[1][1]}</button>
         <button type="button" class="geofs-ext-fuel-btn" data-role="fuelAutoRefuel" title="${FUEL_OPTIONS[2][2]}">${FUEL_OPTIONS[2][1]}</button>
-        <button type="button" class="geofs-ext-fuel-btn" data-role="refuel" style="border-color:#4caf50;color:#ffffff;">REFUEL 100%</button>
+        <button type="button" class="geofs-ext-fuel-btn" data-role="refuel" style="border-color:var(--geofs-ext-status-active,#4caf50);color:var(--geofs-ext-btn-fg,#f8fafc);">REFUEL 100%</button>
       </div>
       <div data-role="status" style="font-size:9px;font-weight:700;color:#4caf50;text-align:center;letter-spacing:0.6px;white-space:nowrap;">SYSTEMS LIVE</div>
     `;

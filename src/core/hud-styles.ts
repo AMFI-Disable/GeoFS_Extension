@@ -1,30 +1,43 @@
 export const HUD_STYLES = `
       :root {
         --geofs-ext-scale: 1;
-        --geofs-ext-bg: rgba(0, 0, 0, 0.8);
+        --geofs-ext-bg: rgba(16, 20, 26, 0.86);
         --geofs-ext-surface: rgba(255, 255, 255, 0.08);
-        --geofs-ext-fg: #ffffff;
-        --geofs-ext-muted: rgba(255, 255, 255, 0.58);
-        --geofs-ext-border: #888888;
+        --geofs-ext-fg: #f8fafc;
+        --geofs-ext-muted: rgba(226, 232, 240, 0.72);
+        --geofs-ext-border: rgba(148, 163, 184, 0.42);
         --geofs-ext-divider: rgba(255, 255, 255, 0.14);
         --geofs-ext-accent: #ffc107;
-        --geofs-ext-accent-fg: #000000;
+        --geofs-ext-accent-fg: #0f172a;
         --geofs-ext-blue: #0d5f8d;
         --geofs-ext-sky: #00bbff;
-        --geofs-ext-radar-bg: #000000;
+        --geofs-ext-radar-bg: #0b0f14;
+        --geofs-ext-btn-bg: rgba(15, 23, 42, 0.72);
+        --geofs-ext-btn-fg: #f8fafc;
+        --geofs-ext-status-active: #4caf50;
+        --geofs-ext-status-armed: #38bdf8;
+        --geofs-ext-status-caution: #f59e0b;
+        --geofs-ext-status-warning: #ef4444;
+        --geofs-ext-font-mono: 'SFMono-Regular', ui-monospace, Consolas, Menlo, monospace;
       }
       :root[data-geofs-ext-theme="light"] {
         --geofs-ext-bg: rgba(255, 255, 255, 0.92);
-        --geofs-ext-surface: rgba(0, 0, 0, 0.05);
-        --geofs-ext-fg: #000000;
-        --geofs-ext-muted: rgba(0, 0, 0, 0.56);
-        --geofs-ext-border: rgba(0, 0, 0, 0.22);
-        --geofs-ext-divider: rgba(0, 0, 0, 0.12);
+        --geofs-ext-surface: rgba(15, 23, 42, 0.06);
+        --geofs-ext-fg: #0f172a;
+        --geofs-ext-muted: #475569;
+        --geofs-ext-border: rgba(15, 23, 42, 0.24);
+        --geofs-ext-divider: rgba(15, 23, 42, 0.12);
         --geofs-ext-accent: #0d5f8d;
         --geofs-ext-accent-fg: #ffffff;
         --geofs-ext-blue: #0d5f8d;
         --geofs-ext-sky: #0d5f8d;
-        --geofs-ext-radar-bg: #ffffff;
+        --geofs-ext-radar-bg: #f8fafc;
+        --geofs-ext-btn-bg: rgba(15, 23, 42, 0.08);
+        --geofs-ext-btn-fg: #0f172a;
+        --geofs-ext-status-active: #15803d;
+        --geofs-ext-status-armed: #0d5f8d;
+        --geofs-ext-status-caution: #b45309;
+        --geofs-ext-status-warning: #b91c1c;
       }
       html.geofs-ext-dragging,
       html.geofs-ext-dragging *,
@@ -325,7 +338,7 @@ export const HUD_STYLES = `
         gap: 6px;
         cursor: grab;
         user-select: none;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        border-bottom: 1px solid var(--geofs-ext-divider);
         padding-bottom: 4px;
       }
       .geofs-ext-detached-title {
@@ -339,8 +352,8 @@ export const HUD_STYLES = `
         gap: 4px;
       }
       .geofs-ext-detached-btn {
-        background: #000000;
-        color: #ffffff;
+        background: var(--geofs-ext-btn-bg);
+        color: var(--geofs-ext-btn-fg);
         border: 1px solid var(--geofs-ext-border);
         border-radius: 4px;
         width: 18px;
@@ -357,8 +370,8 @@ export const HUD_STYLES = `
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        background: #000000;
-        color: #ffffff;
+        background: var(--geofs-ext-btn-bg);
+        color: var(--geofs-ext-btn-fg);
         border: 1px solid var(--geofs-ext-border);
         border-radius: 15px;
         min-width: 20px;
@@ -370,6 +383,9 @@ export const HUD_STYLES = `
         line-height: 1;
         cursor: grab;
         text-align: center;
+      }
+      #flightDataDisplay [data-field] {
+        font-variant-numeric: tabular-nums;
       }
       #flightDataDisplay.geofs-ext-hud > .geofs-ext-hud-body {
         flex: 0 0 auto;
@@ -504,8 +520,8 @@ export const HUD_STYLES = `
       .geofs-ext-zone--corner { bottom: 14px; right: 106px; transform-origin: bottom right; }
       .geofs-ext-pad {
         box-sizing: border-box;
-        background: #000000;
-        color: #ffffff;
+        background: var(--geofs-ext-btn-bg);
+        color: var(--geofs-ext-btn-fg);
         border: 1px solid var(--geofs-ext-border);
         border-radius: 15px;
         padding: 4px 10px;
@@ -514,13 +530,13 @@ export const HUD_STYLES = `
         font-weight: 700;
         cursor: pointer;
         white-space: nowrap;
-        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
       }
       .geofs-ext-pad.is-active,
       .geofs-ext-pad.green-pad {
-        border-color: #4caf50;
-        box-shadow: 0 0 8px rgba(76, 175, 80, 0.45);
-        color: #ffffff;
+        border-color: var(--geofs-ext-status-active);
+        box-shadow: 0 0 8px rgba(76, 175, 80, 0.35);
+        color: var(--geofs-ext-status-active);
       }
       #geofs-ext-toasts {
         position: fixed;
@@ -537,31 +553,31 @@ export const HUD_STYLES = `
       .geofs-ext-toast {
         box-sizing: border-box;
         max-width: 100%;
-        background: rgba(40, 40, 40, 0.96);
-        color: #eeeeee;
-        border: 1px solid #777777;
-        border-radius: 4px;
+        background: var(--geofs-ext-bg);
+        color: var(--geofs-ext-fg);
+        border: 1px solid var(--geofs-ext-border);
+        border-radius: 8px;
         padding: 8px 12px;
         font-family: Helvetica, Arial, sans-serif;
         font-size: 12px;
         line-height: 1.35;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
         overflow-wrap: anywhere;
       }
-      .geofs-ext-toast--warn { border-color: #eab308; color: #ffd37a; }
-      .geofs-ext-toast--critical { border-color: #ef4444; color: #ff8d8d; }
+      .geofs-ext-toast--warn { border-color: var(--geofs-ext-status-caution); color: var(--geofs-ext-status-caution); }
+      .geofs-ext-toast--critical { border-color: var(--geofs-ext-status-warning); color: var(--geofs-ext-status-warning); }
       .geofs-ext-prompt {
         box-sizing: border-box;
         pointer-events: auto;
         width: 100%;
-        background: rgba(0, 0, 0, 0.9);
-        color: #ffffff;
-        border: 1px solid #888888;
+        background: var(--geofs-ext-bg);
+        color: var(--geofs-ext-fg);
+        border: 1px solid var(--geofs-ext-border);
         border-radius: 15px;
         padding: 10px 12px;
         font-family: Helvetica, Arial, sans-serif;
         font-size: 12px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
       }
       .geofs-ext-prompt-text {
         margin-bottom: 8px;
@@ -574,9 +590,9 @@ export const HUD_STYLES = `
         justify-content: flex-end;
       }
       .geofs-ext-prompt-btn {
-        background: #000000;
-        color: #ffffff;
-        border: 1px solid #888888;
+        background: var(--geofs-ext-btn-bg);
+        color: var(--geofs-ext-btn-fg);
+        border: 1px solid var(--geofs-ext-border);
         border-radius: 15px;
         padding: 4px 9px;
         font-family: Helvetica, Arial, sans-serif;
@@ -585,8 +601,8 @@ export const HUD_STYLES = `
         cursor: pointer;
         white-space: nowrap;
       }
-      .geofs-ext-prompt-btn--primary { border-color: #4caf50; color: #4caf50; }
-      .geofs-ext-prompt-btn--danger { border-color: #ef4444; color: #ff6b6b; }
+      .geofs-ext-prompt-btn--primary { border-color: var(--geofs-ext-status-active); color: var(--geofs-ext-status-active); }
+      .geofs-ext-prompt-btn--danger { border-color: var(--geofs-ext-status-warning); color: var(--geofs-ext-status-warning); }
       #geofs-ext-minimal-strip {
         position: fixed;
         top: 10px;
@@ -596,28 +612,24 @@ export const HUD_STYLES = `
         display: inline-flex;
         align-items: center;
         gap: 10px;
-        background: rgba(0, 0, 0, 0.78);
-        color: #f8fafc;
-        border: 1px solid #888888;
+        background: var(--geofs-ext-bg);
+        color: var(--geofs-ext-fg);
+        border: 1px solid var(--geofs-ext-border);
         border-radius: 15px;
         padding: 4px 10px;
-        font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+        font-family: var(--geofs-ext-font-mono);
+        font-variant-numeric: tabular-nums;
         font-size: 11px;
         font-weight: 700;
         letter-spacing: 0.02em;
         pointer-events: auto;
         white-space: nowrap;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
-      }
-      html[data-geofs-ext-theme="light"] #geofs-ext-minimal-strip {
-        background: rgba(255, 255, 255, 0.9);
-        color: #0f172a;
-        border-color: #cbd5e1;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
       }
       .geofs-ext-minimal-expand {
-        background: #0d5f8d;
+        background: var(--geofs-ext-blue);
         color: #ffffff;
-        border: 1px solid rgba(255, 255, 255, 0.25);
+        border: 1px solid var(--geofs-ext-border);
         border-radius: 10px;
         padding: 2px 7px;
         font-family: Helvetica, Arial, sans-serif;
@@ -631,14 +643,14 @@ export const HUD_STYLES = `
         font-family: Helvetica, Arial, sans-serif;
         font-size: 10px;
         font-weight: 700;
-        border: 1px solid rgba(56, 189, 248, 0.5);
-        background: rgba(14, 116, 144, 0.35);
-        color: #7dd3fc;
+        border: 1px solid var(--geofs-ext-status-armed);
+        background: var(--geofs-ext-surface);
+        color: var(--geofs-ext-status-armed);
       }
       .geofs-ext-minimal-badge--emergency {
-        border-color: #ef4444;
-        background: rgba(239, 68, 68, 0.25);
-        color: #fca5a5;
+        border-color: var(--geofs-ext-status-warning);
+        background: var(--geofs-ext-surface);
+        color: var(--geofs-ext-status-warning);
         cursor: pointer;
       }
       html[data-geofs-ext-hud-density="minimal"] #flightDataDisplay,

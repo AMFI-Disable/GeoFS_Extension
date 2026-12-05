@@ -118,7 +118,7 @@ export class LandingStatisticsModule implements IModule {
     seconds.min = '1';
     seconds.max = '3600';
     seconds.value = String(context.getSettings().landingReportSeconds ?? 15);
-    seconds.style.cssText = 'width:44px;background:#000;color:#fff;border:1px solid #888;border-radius:6px;padding:1px 4px;font-size:10px;';
+    seconds.style.cssText = 'width:44px;background:var(--geofs-ext-surface,#0f172a);color:var(--geofs-ext-fg,#f8fafc);border:1px solid var(--geofs-ext-border,#888);border-radius:6px;padding:1px 4px;font-size:10px;font-variant-numeric:tabular-nums;';
     seconds.setAttribute('aria-label', 'Landing report duration in seconds');
     seconds.addEventListener('change', () => {
       const duration = Math.max(1, Math.min(3600, seconds.valueAsNumber || 15));
@@ -133,7 +133,7 @@ export class LandingStatisticsModule implements IModule {
     controls.append(timerLabel, rightBox);
 
     const header = document.createElement('div');
-    header.style.cssText = 'font-weight:700;font-size:11px;letter-spacing:0.4px;text-transform:uppercase;color:#ddd;';
+    header.style.cssText = 'font-weight:700;font-size:11px;letter-spacing:0.4px;text-transform:uppercase;color:var(--geofs-ext-muted,#94a3b8);';
     header.textContent = 'Session Touchdowns';
 
     const list = document.createElement('div');

@@ -433,6 +433,58 @@ async function run() {
       }
     }
 
+    // Verify dark-on-light contrast, tabular-nums, zero overlap with native GeoFS bars across desktop & compact viewports, and Shift+H cycling
+    const hudContrastAndOverlap = await simV3.evaluate(() => {
+      const hud = document.getElementById('flightDataDisplay');
+      const kiasEl = hud?.querySelector('[data-field="kias"]');
+      const hudRect = hud?.getBoundingClientRect();
+      const obstacles = Array.from(document.querySelectorAll('.geofs-ui-bottom, .geofs-autopilot-bar')).map((el) =>
+        el.getBoundingClientRect().toJSON()
+      );
+      const overlaps = (a, b) =>
+        !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+      return {
+        fgColor: hud ? getComputedStyle(hud).color : '',
+        kiasTabular: kiasEl ? getComputedStyle(kiasEl).fontVariantNumeric : '',
+        anyOverlap: hudRect ? obstacles.some((obs) => overlaps(hudRect, obs)) : true
+      };
+    });
+    assert.equal(hudContrastAndOverlap.fgColor, 'rgb(15, 23, 42)', 'Light HUD should render dark charcoal ink (#0f172a)');
+    assert(
+      hudContrastAndOverlap.kiasTabular.includes('tabular-nums'),
+      `Telemetry numeric cells must use tabular-nums, got ${hudContrastAndOverlap.kiasTabular}`
+    );
+    assert.equal(hudContrastAndOverlap.anyOverlap, false, 'HUD must not overlap native GeoFS bottom/autopilot bars');
+
+    // Compact viewport overlap check (960x640)
+    await simV3.setViewportSize({ width: 960, height: 640 });
+    await simV3.waitForTimeout(150);
+    const compactOverlap = await simV3.evaluate(() => {
+      const hud = document.getElementById('flightDataDisplay');
+      const r = hud?.getBoundingClientRect();
+      const obstacles = Array.from(document.querySelectorAll('.geofs-ui-bottom, .geofs-autopilot-bar')).map((el) =>
+        el.getBoundingClientRect().toJSON()
+      );
+      return r ? obstacles.some((b) => !(r.right <= b.left || b.right <= r.left || r.bottom <= b.top || b.bottom <= r.top)) : true;
+    });
+    assert.equal(compactOverlap, false, 'HUD must remain non-overlapping on compact 960x640 viewport');
+    await simV3.setViewportSize({ width: 1280, height: 800 });
+    await simV3.waitForTimeout(100);
+
+    // Shift+H density cycling: full -> minimal (Zen Strip) -> hidden -> full
+    await simV3.keyboard.press('Shift+H');
+    await simV3.waitForSelector('#geofs-ext-minimal-strip', { state: 'visible', timeout: 5000 });
+    const stripColor = await simV3.evaluate(() => {
+      const el = document.getElementById('geofs-ext-minimal-strip');
+      return el ? getComputedStyle(el).color : '';
+    });
+    assert.equal(stripColor, 'rgb(15, 23, 42)', 'Minimal Zen Strip should use dark charcoal ink in daytime light theme');
+    await simV3.keyboard.press('Shift+H');
+    await simV3.waitForFunction(() => document.documentElement.getAttribute('data-geofs-ext-hud-density') === 'hidden');
+    await simV3.keyboard.press('Shift+H');
+    await simV3.waitForFunction(() => document.documentElement.getAttribute('data-geofs-ext-hud-density') === 'full');
+    await simV3.waitForSelector('#flightDataDisplay', { state: 'visible', timeout: 5000 });
+
     // Assert consistent grab cursor across all HUD parts (no pointer/move cursor switching)
     const hudCursorAudit = await simV3.evaluate(() => ({
       hud: getComputedStyle(document.getElementById('flightDataDisplay')).cursor,
@@ -933,8 +985,8 @@ async function run() {
       return (
         span?.getAttribute('data-time-phase') === 'night' &&
         getComputedStyle(span).color === 'rgb(255, 255, 255)' &&
-        hudStyle?.backgroundColor === 'rgba(0, 0, 0, 0.8)' &&
-        hudStyle?.color === 'rgb(255, 255, 255)'
+        hudStyle?.backgroundColor === 'rgba(16, 20, 26, 0.86)' &&
+        hudStyle?.color === 'rgb(248, 250, 252)'
       );
     }, { timeout: 3000 });
 
@@ -957,7 +1009,7 @@ async function run() {
         span?.getAttribute('data-time-phase') === 'day' &&
         getComputedStyle(span).color === 'rgb(0, 0, 0)' &&
         hudStyle?.backgroundColor === 'rgba(255, 255, 255, 0.92)' &&
-        hudStyle?.color === 'rgb(0, 0, 0)'
+        hudStyle?.color === 'rgb(15, 23, 42)'
       );
     }, { timeout: 3000 });
 

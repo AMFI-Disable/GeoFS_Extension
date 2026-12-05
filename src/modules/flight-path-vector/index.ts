@@ -138,7 +138,11 @@ export function resolveGlideslopeAppearance(): GlideslopeAppearance {
   if (phase === 'twilight') {
     return { phase, color: '#f8fafc', textShadow: '0 1px 2px rgba(0, 0, 0, 0.85)' };
   }
-  return { phase, color: '#000000', textShadow: 'none' };
+  return {
+    phase,
+    color: '#000000',
+    textShadow: '0 0 3px rgba(255, 255, 255, 0.85), 0 1px 2px rgba(255, 255, 255, 0.75)'
+  };
 }
 
 export interface FpvColorState {

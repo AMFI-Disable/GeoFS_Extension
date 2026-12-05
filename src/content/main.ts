@@ -420,6 +420,7 @@ import {
         if (!telemetry) return;
         cachedPerfStats = manager.getPerfStats();
         if (!telemetry.paused && !(typeof document !== 'undefined' && document.hidden)) {
+          anchors.reconcileHudCollisions();
           cachedRadar = collectRadarSnapshot(
             telemetry.lat,
             telemetry.lon,

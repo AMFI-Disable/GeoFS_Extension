@@ -25,8 +25,8 @@ function pickDeterministicJoke(id: string): string {
 function buildCell(label: string, field: string): string {
   return `
     <div style="min-width:0;overflow:hidden;padding:2px 2px;">
-      <div style="font-size:8px;color:var(--geofs-ext-muted,rgba(255,255,255,0.58));letter-spacing:0.5px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${label}</div>
-      <div data-field="${field}" style="font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--geofs-ext-fg,#ffffff);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">--</div>
+      <div style="font-size:8px;color:var(--geofs-ext-muted,#475569);letter-spacing:0.5px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${label}</div>
+      <div data-field="${field}" style="font-family:var(--geofs-ext-font-mono,'SFMono-Regular',Consolas,Menlo,monospace);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--geofs-ext-fg,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">--</div>
     </div>
   `;
 }
@@ -74,7 +74,7 @@ export class InformationDisplayModule implements IModule {
         ${buildCell('DEG HDG', 'hdg')}
         <div style="grid-column:span 2;min-width:0;overflow:hidden;padding:3px 2px;border-top:1px solid var(--geofs-ext-divider,rgba(255,255,255,0.14));display:flex;justify-content:space-between;align-items:center;gap:6px;">
           <span data-field="power-label" style="font-size:8px;color:var(--geofs-ext-muted,rgba(255,255,255,0.58));letter-spacing:0.5px;text-transform:uppercase;white-space:nowrap;">% THR</span>
-          <strong data-field="thr" style="font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--geofs-ext-fg,#ffffff);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">--</strong>
+          <strong data-field="thr" style="font-family:var(--geofs-ext-font-mono,'SFMono-Regular',Consolas,Menlo,monospace);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--geofs-ext-fg,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">--</strong>
         </div>
       </div>
       <div class="hud-section-header" style="font-size:8.5px;font-weight:700;color:var(--geofs-ext-muted,rgba(255,255,255,0.58));text-transform:uppercase;letter-spacing:0.6px;margin-top:1px;padding-top:3px;border-top:1px solid var(--geofs-ext-divider,rgba(255,255,255,0.14));">Additional Data</div>
@@ -215,7 +215,12 @@ export class InformationDisplayModule implements IModule {
     this.setText('mach', telemetry.mach.toFixed(2));
     this.setText('alt', `${Math.round(telemetry.altitude).toLocaleString()}`);
 
-    const vsColor = telemetry.vs > 100 ? '#16a34a' : telemetry.vs < -1000 ? '#d50000' : 'var(--geofs-ext-fg)';
+    const vsColor =
+      telemetry.vs > 100
+        ? 'var(--geofs-ext-status-active, #15803d)'
+        : telemetry.vs < -1000
+          ? 'var(--geofs-ext-status-warning, #b91c1c)'
+          : 'var(--geofs-ext-fg)';
     this.setText('vs', `${Math.round(telemetry.vs)}`, vsColor);
 
     this.setText('hdg', `${Math.round(telemetry.heading).toString().padStart(3, '0')}°`);
@@ -226,15 +231,29 @@ export class InformationDisplayModule implements IModule {
       telemetry.glideslopeDeviation === undefined ? '--' : `${telemetry.glideslopeDeviation.toFixed(1)}°`
     );
 
-    const aoaColor = telemetry.aoa > 16 ? '#d50000' : telemetry.aoa > 12 ? '#d97706' : 'var(--geofs-ext-fg)';
+    const aoaColor =
+      telemetry.aoa > 16
+        ? 'var(--geofs-ext-status-warning, #b91c1c)'
+        : telemetry.aoa > 12
+          ? 'var(--geofs-ext-status-caution, #b45309)'
+          : 'var(--geofs-ext-fg)';
     this.setText('aoa', `${telemetry.aoa.toFixed(1)}°`, aoaColor);
 
-    const gColor = telemetry.gForce > 3 || telemetry.gForce < -1 ? '#d50000' : 'var(--geofs-ext-fg)';
+    const gColor =
+      telemetry.gForce > 3 || telemetry.gForce < -1 ? 'var(--geofs-ext-status-warning, #b91c1c)' : 'var(--geofs-ext-fg)';
     this.setText('g', telemetry.gForce.toFixed(1), gColor);
 
     this.setText('flaps', `${telemetry.flapsTarget}/${ac?.maxFlaps ?? 0}`);
-    this.setText('gear', telemetry.gearDown ? 'DOWN' : 'UP', telemetry.gearDown ? '#16a34a' : 'var(--geofs-ext-fg)');
-    this.setText('brk', telemetry.parkingBrake ? 'PARK' : 'OFF', telemetry.parkingBrake ? '#d97706' : 'var(--geofs-ext-fg)');
+    this.setText(
+      'gear',
+      telemetry.gearDown ? 'DOWN' : 'UP',
+      telemetry.gearDown ? 'var(--geofs-ext-status-active, #15803d)' : 'var(--geofs-ext-fg)'
+    );
+    this.setText(
+      'brk',
+      telemetry.parkingBrake ? 'PARK' : 'OFF',
+      telemetry.parkingBrake ? 'var(--geofs-ext-status-caution, #b45309)' : 'var(--geofs-ext-fg)'
+    );
 
     const vSpeedsText = formatVSpeeds(ac?.vSpeeds, ac?.machSpeeds);
     this.setText('v-speeds', vSpeedsText);

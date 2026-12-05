@@ -122,9 +122,9 @@ export class FailureSimulatorModule implements IModule {
       modal.id = 'geofs-failure-menu';
       modal.style.display = 'none';
       modal.innerHTML = `
-        <div id="fail-header" style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:rgba(0,0,0,0.5);border-bottom:1px solid rgba(136,136,136,0.45);border-radius:15px 15px 0 0;cursor:grab;user-select:none;touch-action:none;">
-          <span style="font-weight:700;font-size:11px;letter-spacing:0.6px;color:#ffffff;">FAILURE SIMULATOR</span>
-          <button type="button" data-role="close" style="background:none;border:none;color:#cccccc;cursor:pointer;font-size:14px;line-height:1;padding:0 2px;">✕</button>
+        <div id="fail-header" style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--geofs-ext-surface,rgba(0,0,0,0.5));border-bottom:1px solid var(--geofs-ext-border,rgba(136,136,136,0.45));border-radius:15px 15px 0 0;cursor:grab;user-select:none;touch-action:none;">
+          <span style="font-weight:700;font-size:11px;letter-spacing:0.6px;color:var(--geofs-ext-fg,#f8fafc);">FAILURE SIMULATOR</span>
+          <button type="button" data-role="close" style="background:none;border:none;color:var(--geofs-ext-muted,#cbd5e1);cursor:pointer;font-size:14px;line-height:1;padding:0 2px;">✕</button>
         </div>
         <div style="padding:8px 12px;border-bottom:1px solid rgba(136,136,136,0.3);display:flex;flex-direction:column;gap:6px;">
           <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">
@@ -295,7 +295,7 @@ export class FailureSimulatorModule implements IModule {
     const card = document.createElement('div');
     card.dataset.failureType = type;
     card.title = description;
-    card.style.cssText = 'min-width:0;padding:6px 7px;background:rgba(255,255,255,0.03);border:1px solid rgba(136,136,136,0.28);border-radius:10px;display:flex;flex-direction:column;gap:4px;';
+    card.style.cssText = 'min-width:0;padding:6px 7px;background:var(--geofs-ext-surface,rgba(255,255,255,0.03));border:1px solid var(--geofs-ext-border,rgba(136,136,136,0.28));border-radius:10px;display:flex;flex-direction:column;gap:4px;';
 
     const top = document.createElement('div');
     top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:4px;min-width:0;';
@@ -305,7 +305,7 @@ export class FailureSimulatorModule implements IModule {
     led.id = `led-${type}`;
     led.className = `geofs-ext-fail-led ${failed ? 'is-failed' : ''}`;
     const nameSpan = document.createElement('span');
-    nameSpan.style.cssText = 'font-size:10px;font-weight:700;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+    nameSpan.style.cssText = 'font-size:10px;font-weight:700;color:var(--geofs-ext-fg,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
     nameSpan.textContent = label(type);
     titleWrap.append(led, nameSpan);
 

@@ -431,7 +431,7 @@ export class ChecklistSystemModule implements IModule {
     topBar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:4px;';
 
     const acLabel = document.createElement('span');
-    acLabel.style.cssText = 'font-size:10px;font-weight:700;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+    acLabel.style.cssText = 'font-size:10px;font-weight:700;color:var(--geofs-ext-fg,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
     acLabel.textContent = `${ac.name} (${pendingCount} left)`;
     acLabel.title = ac.name;
 
@@ -544,13 +544,13 @@ export class ChecklistSystemModule implements IModule {
       const detailEls: HTMLDetailsElement[] = [];
       for (const guide of SITUATIONAL_GUIDES) {
         const det = document.createElement('details');
-        det.style.cssText = 'background:rgba(255,255,255,0.03);border:1px solid rgba(136,136,136,0.25);border-radius:6px;padding:4px 6px;';
+        det.style.cssText = 'background:var(--geofs-ext-surface,rgba(255,255,255,0.03));border:1px solid var(--geofs-ext-border,rgba(136,136,136,0.25));border-radius:6px;padding:4px 6px;';
         const sum = document.createElement('summary');
-        sum.style.cssText = 'font-size:10px;font-weight:700;color:#ffffff;cursor:grab;';
+        sum.style.cssText = 'font-size:10px;font-weight:700;color:var(--geofs-ext-fg,#f8fafc);cursor:grab;';
         sum.textContent = guide.title;
         det.appendChild(sum);
         const ul = document.createElement('ul');
-        ul.style.cssText = 'margin:4px 0 2px 14px;padding:0;font-size:9px;color:#cccccc;line-height:1.3;';
+        ul.style.cssText = 'margin:4px 0 2px 14px;padding:0;font-size:9px;color:var(--geofs-ext-muted,#cbd5e1);line-height:1.3;';
         for (const step of guide.steps) {
           const li = document.createElement('li');
           li.textContent = step;
@@ -586,7 +586,7 @@ export class ChecklistSystemModule implements IModule {
       textCol.style.cssText = 'flex:1;min-width:0;';
 
       const titleRow = document.createElement('div');
-      titleRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:10.5px;font-weight:700;color:#ffffff;';
+      titleRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:10.5px;font-weight:700;color:var(--geofs-ext-fg,#f8fafc);';
       const itemText = document.createElement('span');
       itemText.textContent = entry.item.text;
       if (entry.checked) itemText.style.textDecoration = 'line-through';
