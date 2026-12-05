@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "GeoFS Extension",
+  "name": "GeoFS_Extension",
   "version": "0.5.0",
   "description": "All-in-one GeoFS V3.9 & V4.0 flight deck suite: AP++ Autopilot, Autothrottle, Landing Stats, SimBrief, GPWS, Realism Pack, Fuel, Failures, TCAS Mini-Map & Pushback.",
   "icons": {
@@ -18,7 +18,7 @@
   ],
   "action": {
     "default_popup": "popup/index.html",
-    "default_title": "GeoFS Extension",
+    "default_title": "GeoFS_Extension",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",

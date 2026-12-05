@@ -16,7 +16,6 @@ import { detectDisplayProfile } from '../shared/display-calibrator';
 import { HelpLabel, SETTING_TIPS } from '../shared/help-tip';
 import { KeyboardWorkspace } from '../shared/keyboard-workspace';
 import {
-  MODULE_CATEGORY_META,
   MODULE_META,
   clearLogbook,
   focusGeoFSTab,
@@ -41,27 +40,26 @@ import {
   getCurrentExtensionVersion,
   type UpdateInfo
 } from '../shared/update-checker';
-import type { AircraftCategory, AircraftProfile } from '../types/module';
+import type { AircraftCategory, AircraftProfile, DomainId } from '../types/module';
 import {
   DEFAULT_SETTINGS,
   FLIGHT_MODE_PRESETS,
-  SETTINGS_SCHEMA_VERSION,
   normalizeModuleMutualExclusion,
-  parseProfileImportPayload,
   splitSettings,
-  type AircraftClassGroup,
-  type CalibratorPreset,
   type ExtensionSettings,
   type FlightModePresetId,
-  type HudDensity,
-  type ImageryProviderMode,
   type KeybindConfig,
   type KeyboardOsProfile,
   type LandingRecord,
-  type MacKeyboardType,
-  type PerformanceMode,
-  type ThemeMode
+  type MacKeyboardType
 } from '../types/settings';
+import {
+  DOMAIN_META,
+  filterAddonCatalog,
+  type AddonStatusFilter
+} from './addon-catalog';
+import { AddonCard } from './addon-card';
+import { GlobalControls } from './global-controls';
 import { CatalogTab } from './catalog-tab';
 import { LogbookTab } from './logbook-tab';
 import { ScriptTab } from './script-tab';
@@ -76,13 +74,6 @@ const KEYBIND_LABELS: Record<keyof KeybindConfig, string> = {
   toggleLandingLights: 'Toggle Landing & Taxi Lights',
   toggleSlewMode: 'Toggle FSX Slew Mode'
 };
-
-const AIRCRAFT_CLASS_GROUPS: ReadonlyArray<{ id: AircraftClassGroup; label: string }> = [
-  { id: 'airliner', label: 'Airliner (Twin / Quad)' },
-  { id: 'ga', label: 'GA / Turboprop' },
-  { id: 'fighter', label: 'Fighter / Supersonic' },
-  { id: 'rotorcraft', label: 'Rotorcraft / Heli' }
-];
 
 function catalogSpecToProfile(spec: StaticAircraftSpec & { id: string }): AircraftProfile {
   const parsed = parseAircraftOverride({ vSpeeds: spec.vSpeeds });
@@ -119,6 +110,10 @@ export function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | AircraftCategory>('all');
   const [selectedId, setSelectedId] = useState<string>('4');
+  const [addonSearch, setAddonSearch] = useState('');
+  const [domainFilter, setDomainFilter] = useState<'all' | DomainId>('all');
+  const [statusFilter, setStatusFilter] = useState<AddonStatusFilter>('all');
+  const [profileStatus, setProfileStatus] = useState('');
 
   const os = detectOsPlatform();
   const effectiveOs = resolveEffectiveOs(settings.keyboardOsProfile);
@@ -297,7 +292,7 @@ export function App() {
     <div class="surface-shell">
       <div class="header">
         <div>
-          <div class="title">GeoFS_EXT</div>
+          <div class="title">GeoFS_Extension</div>
           <div class="muted-hint">
             All changes save automatically and sync live with any open GeoFS flight tab.
           </div>
@@ -396,414 +391,203 @@ export function App() {
       </div>
 
       {tab === 'extension' && (
-        <div class="surface-grid-2">
-          <div class="panel-card">
-            <div class="section-heading">Modules</div>
-            <div class="preset-row">
-              <button type="button" class="btn-sm btn-accent" onClick={() => applyFlightPreset('standard')}>
-                Standard
+        <div>
+          <GlobalControls
+            settings={settings}
+            displayInfo={displayInfo}
+            profileStatus={profileStatus}
+            onPatchExt={patchExt}
+            onApplyFlightPreset={applyFlightPreset}
+            onApplyBulkModules={(mode) => applyPreset(mode)}
+            onReplaceAllSettings={(next, msg) => {
+              setSettings(next);
+              setProfileStatus(msg);
+            }}
+            onProfileStatus={setProfileStatus}
+          />
+
+          <div class="options-discovery-bar">
+            <div class="chip-group" role="tablist" aria-label="Addon Domains">
+              <button
+                type="button"
+                class={`chip-btn ${domainFilter === 'all' ? 'active' : ''}`}
+                onClick={() => setDomainFilter('all')}
+              >
+                All Domains
               </button>
-              <button type="button" class="btn-sm" onClick={() => applyFlightPreset('airliner-ifr')}>
-                Airliner IFR
-              </button>
-              <button type="button" class="btn-sm" onClick={() => applyFlightPreset('casual')}>
-                Casual
-              </button>
-              <button type="button" class="btn-sm" onClick={() => applyPreset('all')}>
-                All On
-              </button>
-              <button type="button" class="btn-sm" onClick={() => applyPreset('none')}>
-                All Off
-              </button>
+              {DOMAIN_META.map((dom) => (
+                <button
+                  type="button"
+                  key={dom.id}
+                  class={`chip-btn ${domainFilter === dom.id ? 'active' : ''}`}
+                  onClick={() => setDomainFilter(dom.id)}
+                >
+                  {dom.label}
+                </button>
+              ))}
             </div>
-            <div class="list">
-              {MODULE_CATEGORY_META.map((cat) => {
-                const items = MODULE_META.filter((m) => m.category === cat.id);
-                if (!items.length) return null;
-                return (
-                  <div key={cat.id} style="display:flex;flex-direction:column;gap:4px;margin-top:6px">
-                    <div style="font-size:10px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;color:var(--muted);padding-bottom:2px;border-bottom:1px solid var(--border)">
-                      {cat.label}
-                    </div>
-                    {items.map((m) => (
-                      <label class="switch-row" key={m.id}>
-                        <div>
-                          <div style="font-weight:700">{m.name}</div>
-                          <div class="muted-hint">{m.desc}</div>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={Boolean(settings.modules[m.id])}
-                          onChange={() =>
-                            patchExt({
-                              modules: normalizeModuleMutualExclusion(
-                                { ...settings.modules, [m.id]: !settings.modules[m.id] },
-                                m.id
-                              )
-                            })
-                          }
-                        />
-                      </label>
-                    ))}
-                  </div>
-                );
-              })}
+
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1;justify-content:flex-end">
+              <input
+                type="search"
+                class="options-search-input"
+                aria-label="Search addons"
+                placeholder="Search addons, features, or settings..."
+                value={addonSearch}
+                onInput={(e) => setAddonSearch((e.target as HTMLInputElement).value)}
+              />
+              <div class="chip-group">
+                {(['all', 'enabled', 'customized'] as const).map((st) => (
+                  <button
+                    type="button"
+                    key={st}
+                    class={`chip-btn ${statusFilter === st ? 'active' : ''}`}
+                    onClick={() => setStatusFilter(st)}
+                  >
+                    {st === 'all' ? 'All' : st === 'enabled' ? 'Enabled' : 'Customized'}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          <div class="field-col">
-            <div class="panel-card">
-              <div class="section-heading">Display &amp; Interface</div>
-              <div class="field-row">
-                <HelpLabel label="Theme Appearance" tip={SETTING_TIPS.themeMode} />
-                <select
-                  value={settings.themeMode}
-                  onChange={(e) => patchExt({ themeMode: (e.target as HTMLSelectElement).value as ThemeMode })}
-                >
-                  <option value="auto">Auto (Match GeoFS)</option>
-                  <option value="dark">Dark</option>
-                  <option value="light">Light</option>
-                </select>
-              </div>
-              <div class="field-row">
-                <HelpLabel label="HUD Display Scaling" tip={SETTING_TIPS.calibratorPreset} />
-                <select
-                  aria-label="Screen Calibrator"
-                  value={settings.calibratorPreset}
-                  onChange={(e) =>
-                    patchExt({ calibratorPreset: (e.target as HTMLSelectElement).value as CalibratorPreset })
-                  }
-                >
-                  <option value="auto">
-                    Auto · {displayInfo.label} ({displayInfo.resolution})
-                  </option>
-                  <option value="studio-display">Manual: Apple Studio Display 5K (1.18x)</option>
-                  <option value="1080p">Manual: 1080p FHD (1.0x)</option>
-                  <option value="1440p">Manual: 1440p QHD (1.1x)</option>
-                  <option value="4k">Manual: 4K UHD (1.35x)</option>
-                  <option value="ultrawide">Manual: Ultrawide (1.08x)</option>
-                  <option value="laptop">Manual: Laptop (0.9x)</option>
-                </select>
-              </div>
-              <div class="muted-hint">
-                Detected screen: {displayInfo.resolution} → {displayInfo.scale}x scale
-              </div>
-              <label class="switch-row">
-                <HelpLabel label="Show Startup Notification" tip={SETTING_TIPS.showStartupDiagnostics} />
-                <input
-                  type="checkbox"
-                  checked={settings.showStartupDiagnostics}
-                  onChange={(e) => patchExt({ showStartupDiagnostics: (e.target as HTMLInputElement).checked })}
-                />
-              </label>
-              <label class="switch-row">
-                <HelpLabel label="Live Side Panel Updates" tip={SETTING_TIPS.sidePanelAutoTelemetry} />
-                <input
-                  type="checkbox"
-                  checked={settings.sidePanelAutoTelemetry}
-                  onChange={(e) => patchExt({ sidePanelAutoTelemetry: (e.target as HTMLInputElement).checked })}
-                />
-              </label>
-              <label class="switch-row">
-                <HelpLabel label="Backup Autopilot Bar Placement" tip={SETTING_TIPS.hudPositionFallback} />
-                <input
-                  type="checkbox"
-                  checked={settings.hudPositionFallback}
-                  onChange={(e) => patchExt({ hudPositionFallback: (e.target as HTMLInputElement).checked })}
-                />
-              </label>
-              <div class="field-row">
-                <HelpLabel label="Performance Mode (Lag Reduction)" tip={SETTING_TIPS.performanceMode} />
-                <select
-                  aria-label="Performance Mode"
-                  value={settings.performanceMode}
-                  onChange={(e) =>
-                    patchExt({ performanceMode: (e.target as HTMLSelectElement).value as PerformanceMode })
-                  }
-                >
-                  <option value="off">Off (Native Rendering)</option>
-                  <option value="balanced">Balanced (1.0× Retina Cap + Cruise LOD)</option>
-                  <option value="max-fps">Max FPS (0.75× Scale + No Shadows)</option>
-                </select>
-              </div>
-              <div class="field-row">
-                <HelpLabel label="HUD Density" tip={SETTING_TIPS.hudDensity} />
-                <select
-                  aria-label="HUD Density"
-                  value={settings.hudDensity}
-                  onChange={(e) =>
-                    patchExt({ hudDensity: (e.target as HTMLSelectElement).value as HudDensity })
-                  }
-                >
-                  <option value="full">Full Cockpit HUD</option>
-                  <option value="minimal">Minimal (Zen Strip)</option>
-                  <option value="hidden">Hidden</option>
-                </select>
-              </div>
-            </div>
+          {(() => {
+            const visibleAddons = filterAddonCatalog(addonSearch, domainFilter, statusFilter, settings);
+            if (visibleAddons.length === 0) {
+              return (
+                <div class="panel-card" style="margin-bottom:12px">
+                  <div class="muted-hint">
+                    No addons match your current search or filter. Clear the search box or switch back to All Domains.
+                  </div>
+                </div>
+              );
+            }
+            return DOMAIN_META.map((dom) => {
+              const items = visibleAddons.filter((a) => a.domain === dom.id);
+              if (items.length === 0) return null;
+              return (
+                <section class="domain-section" key={dom.id} data-domain-section={dom.id}>
+                  <div class="domain-section-header">
+                    <div>
+                      <strong style="font-size:14px">{dom.label}</strong>
+                      <span class="muted-hint" style="margin-left:8px">{dom.summary}</span>
+                    </div>
+                    <span class="badge">
+                      {items.filter((a) => settings.modules[a.id]).length}/{items.length} Active
+                    </span>
+                  </div>
+                  <div class="addon-grid">
+                    {items.map((addon) => (
+                      <AddonCard
+                        key={addon.id}
+                        addon={addon}
+                        settings={settings}
+                        isV4={isV4}
+                        onToggle={(id) =>
+                          patchExt({
+                            modules: normalizeModuleMutualExclusion(
+                              { ...settings.modules, [id]: !settings.modules[id] },
+                              id
+                            )
+                          })
+                        }
+                        onPatchExt={patchExt}
+                        onPatchScr={patchScr}
+                      />
+                    ))}
+                  </div>
+                </section>
+              );
+            });
+          })()}
 
-            <div class="panel-card">
-              <div class="section-heading">Keyboard &amp; OS Adapter ({effectiveOs.toUpperCase()})</div>
+          <div class="panel-card" style="margin-top:8px">
+            <div class="section-heading">Keyboard &amp; OS Adapter ({effectiveOs.toUpperCase()})</div>
 
-              <div class="field-row">
-                <HelpLabel label="OS Keyboard Profile" tip={SETTING_TIPS.keyboardOsProfile} />
-                <select
-                  aria-label="OS Keyboard Profile"
-                  value={settings.keyboardOsProfile}
-                  onChange={(e) =>
-                    patchExt({ keyboardOsProfile: (e.target as HTMLSelectElement).value as KeyboardOsProfile })
-                  }
-                >
-                  <option value="auto">Auto ({os.toUpperCase()})</option>
-                  <option value="mac">macOS</option>
-                  <option value="windows">Windows</option>
-                  <option value="linux">Linux</option>
-                </select>
-              </div>
-
-              {effectiveOs === 'mac' && (
+            <div class="surface-grid-2">
+              <div>
                 <div class="field-row">
-                  <HelpLabel label="Mac Keyboard Hardware" tip={SETTING_TIPS.macKeyboardType} />
+                  <HelpLabel label="OS Keyboard Profile" tip={SETTING_TIPS.keyboardOsProfile} />
                   <select
-                    aria-label="Mac Keyboard Hardware"
-                    value={settings.macKeyboardType ?? ''}
-                    onChange={(e) => {
-                      const val = (e.target as HTMLSelectElement).value;
-                      patchExt({ macKeyboardType: val ? (val as MacKeyboardType) : null });
-                    }}
+                    aria-label="OS Keyboard Profile"
+                    value={settings.keyboardOsProfile}
+                    onChange={(e) =>
+                      patchExt({ keyboardOsProfile: (e.target as HTMLSelectElement).value as KeyboardOsProfile })
+                    }
                   >
-                    <option value="">Select Mac keyboard...</option>
-                    <option value="macbook">MacBook / Compact (No Numpad or Del)</option>
-                    <option value="magic">Apple Magic (With Numpad &amp; Forward Del)</option>
+                    <option value="auto">Auto ({os.toUpperCase()})</option>
+                    <option value="mac">macOS</option>
+                    <option value="windows">Windows</option>
+                    <option value="linux">Linux</option>
                   </select>
                 </div>
-              )}
 
-              <label class="switch-row">
-                <HelpLabel label="Sim Keystroke Translator" tip={SETTING_TIPS.simKeyTranslatorEnabled} />
-                <input
-                  type="checkbox"
-                  checked={settings.simKeyTranslatorEnabled}
-                  onChange={(e) => patchExt({ simKeyTranslatorEnabled: (e.target as HTMLInputElement).checked })}
-                />
-              </label>
-
-              <div class="section-heading" style="margin-top:4px">
-                Extension Shortcuts (Click Record or Type)
-              </div>
-              {(Object.keys(settings.keybindings) as Array<keyof KeybindConfig>).map((k) => {
-                const collision = detectGeoFSKeyCollision(settings.keybindings[k]);
-                const isRec = recordingKey === k;
-                return (
-                  <div class="field-col" key={k} style="gap:2px">
-                    <div class="field-row">
-                      <span>{KEYBIND_LABELS[k] ?? k}</span>
-                      <div style="display:flex;gap:4px;align-items:center">
-                        <input
-                          type="text"
-                          style={`width:110px;text-align:right;${collision ? 'border-color:#ef4444' : ''}`}
-                          value={formatComboForOs(settings.keybindings[k], effectiveOs)}
-                          onChange={(e) =>
-                            patchExt({
-                              keybindings: {
-                                ...settings.keybindings,
-                                [k]: normalizeComboString((e.target as HTMLInputElement).value)
-                              }
-                            })
-                          }
-                        />
-                        <button
-                          type="button"
-                          class={`chip-btn ${isRec ? 'active' : ''}`}
-                          onClick={() => setRecordingKey(isRec ? null : k)}
-                        >
-                          {isRec ? 'Press keys...' : 'Record'}
-                        </button>
-                      </div>
-                    </div>
-                    {collision && <div style="font-size:10px;color:#ef4444;text-align:right">{collision}</div>}
-                  </div>
-                );
-              })}
-            </div>
-
-            <div class="panel-card">
-              <div class="section-heading">Satellite Map Imagery</div>
-              <div class="field-row">
-                <span>Tile Source</span>
-                <select
-                  value={settings.imageryProvider}
-                  onChange={(e) =>
-                    patchExt({ imageryProvider: (e.target as HTMLSelectElement).value as ImageryProviderMode })
-                  }
-                >
-                  <option value="native">GeoFS Native</option>
-                  <option value="osm">OpenStreetMap</option>
-                  <option value="esri">Esri World Imagery (Token)</option>
-                  <option value="bing">Bing Maps Aerial (API Key)</option>
-                  <option value="custom">Custom Template URL</option>
-                </select>
-              </div>
-              {(settings.imageryProvider === 'esri' || settings.imageryProvider === 'bing') && (
-                <input
-                  type="text"
-                  placeholder={settings.imageryProvider === 'bing' ? 'Bing Maps API Key' : 'Esri ArcGIS Token'}
-                  value={settings.customImageryToken}
-                  onInput={(e) => patchExt({ customImageryToken: (e.target as HTMLInputElement).value })}
-                />
-              )}
-              {settings.imageryProvider === 'custom' && (
-                <input
-                  type="text"
-                  placeholder="https://tiles.example.com/{z}/{x}/{y}.png"
-                  value={settings.customImageryUrl}
-                  onInput={(e) => patchExt({ customImageryUrl: (e.target as HTMLInputElement).value })}
-                />
-              )}
-            </div>
-
-            <div class="panel-card">
-              <div class="section-heading">Aircraft Class Auto-Presets</div>
-              <label class="switch-row">
-                <HelpLabel label="Auto-Switch on Aircraft Change" tip={SETTING_TIPS.aircraftClassAutoSwitch} />
-                <input
-                  type="checkbox"
-                  checked={settings.aircraftClassAutoSwitch}
-                  onChange={(e) =>
-                    patchExt({ aircraftClassAutoSwitch: (e.target as HTMLInputElement).checked })
-                  }
-                />
-              </label>
-              <div class="field-col" style="gap:6px;margin-top:4px">
-                {AIRCRAFT_CLASS_GROUPS.map(({ id, label }) => {
-                  const preset = settings.aircraftClassPresets?.[id] ?? {};
-                  const updatePreset = (patch: Partial<typeof preset>) =>
-                    patchExt({
-                      aircraftClassPresets: {
-                        ...settings.aircraftClassPresets,
-                        [id]: { ...preset, ...patch }
-                      }
-                    });
-                  return (
-                    <div
-                      key={id}
-                      style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:4px 0;border-top:1px solid var(--border)"
+                {effectiveOs === 'mac' && (
+                  <div class="field-row">
+                    <HelpLabel label="Mac Keyboard Hardware" tip={SETTING_TIPS.macKeyboardType} />
+                    <select
+                      aria-label="Mac Keyboard Hardware"
+                      value={settings.macKeyboardType ?? ''}
+                      onChange={(e) => {
+                        const val = (e.target as HTMLSelectElement).value;
+                        patchExt({ macKeyboardType: val ? (val as MacKeyboardType) : null });
+                      }}
                     >
-                      <strong style="font-size:11px">{label}</strong>
-                      <div class="chip-group" style="align-items:center">
-                        <select
-                          aria-label={`${label} HUD Density`}
-                          value={preset.hudDensity ?? 'full'}
-                          onChange={(e) =>
-                            updatePreset({ hudDensity: (e.target as HTMLSelectElement).value as HudDensity })
-                          }
-                        >
-                          <option value="full">HUD: Full</option>
-                          <option value="minimal">HUD: Minimal</option>
-                          <option value="hidden">HUD: Hidden</option>
-                        </select>
-                        <button
-                          type="button"
-                          class={`chip-btn ${preset.opStability ? 'active' : ''}`}
-                          onClick={() => updatePreset({ opStability: !preset.opStability })}
-                        >
-                          SAS
-                        </button>
-                        <button
-                          type="button"
-                          class={`chip-btn ${preset.checklistEnforceMandatoryGates ? 'active' : ''}`}
-                          onClick={() =>
-                            updatePreset({ checklistEnforceMandatoryGates: !preset.checklistEnforceMandatoryGates })
-                          }
-                        >
-                          Gates
-                        </button>
-                        <button
-                          type="button"
-                          class={`chip-btn ${preset.fuelRealisticTanks ? 'active' : ''}`}
-                          onClick={() => updatePreset({ fuelRealisticTanks: !preset.fuelRealisticTanks })}
-                        >
-                          Tanks
-                        </button>
+                      <option value="">Select Mac keyboard...</option>
+                      <option value="macbook">MacBook / Compact (No Numpad or Del)</option>
+                      <option value="magic">Apple Magic (With Numpad &amp; Forward Del)</option>
+                    </select>
+                  </div>
+                )}
+
+                <label class="switch-row">
+                  <HelpLabel label="Sim Keystroke Translator" tip={SETTING_TIPS.simKeyTranslatorEnabled} />
+                  <input
+                    type="checkbox"
+                    checked={settings.simKeyTranslatorEnabled}
+                    onChange={(e) => patchExt({ simKeyTranslatorEnabled: (e.target as HTMLInputElement).checked })}
+                  />
+                </label>
+              </div>
+
+              <div>
+                <div class="section-heading" style="margin-top:0">
+                  Extension Shortcuts (Click Record or Type)
+                </div>
+                {(Object.keys(settings.keybindings) as Array<keyof KeybindConfig>).map((k) => {
+                  const collision = detectGeoFSKeyCollision(settings.keybindings[k]);
+                  const isRec = recordingKey === k;
+                  return (
+                    <div class="field-col" key={k} style="gap:2px">
+                      <div class="field-row">
+                        <span>{KEYBIND_LABELS[k] ?? k}</span>
+                        <div style="display:flex;gap:4px;align-items:center">
+                          <input
+                            type="text"
+                            style={`width:110px;text-align:right;${collision ? 'border-color:#ef4444' : ''}`}
+                            value={formatComboForOs(settings.keybindings[k], effectiveOs)}
+                            onChange={(e) =>
+                              patchExt({
+                                keybindings: {
+                                  ...settings.keybindings,
+                                  [k]: normalizeComboString((e.target as HTMLInputElement).value)
+                                }
+                              })
+                            }
+                          />
+                          <button
+                            type="button"
+                            class={`chip-btn ${isRec ? 'active' : ''}`}
+                            onClick={() => setRecordingKey(isRec ? null : k)}
+                          >
+                            {isRec ? 'Press keys...' : 'Record'}
+                          </button>
+                        </div>
                       </div>
+                      {collision && <div style="font-size:10px;color:#ef4444;text-align:right">{collision}</div>}
                     </div>
                   );
                 })}
-              </div>
-            </div>
-
-            <div class="panel-card">
-              <div class="section-heading">Profile Backup &amp; Share (JSON)</div>
-              <div class="muted-hint" style="margin-bottom:8px;">
-                Export your modules, keybindings, realism toggles, and custom aircraft overrides to a validated JSON file, or import a saved profile.
-              </div>
-              <div class="chip-group">
-                <button
-                  type="button"
-                  class="btn-sm"
-                  onClick={() =>
-                    triggerDownload(
-                      `geofs-extension-profile-${new Date().toISOString().slice(0, 10)}.json`,
-                      JSON.stringify(
-                        {
-                          schemaVersion: SETTINGS_SCHEMA_VERSION,
-                          exportedAt: new Date().toISOString(),
-                          settings
-                        },
-                        null,
-                        2
-                      ),
-                      'application/json'
-                    )
-                  }
-                >
-                  Export Profile JSON
-                </button>
-                <label class="btn-sm" style="cursor:pointer;display:inline-flex;align-items:center;">
-                  Import Profile JSON
-                  <input
-                    type="file"
-                    accept="application/json,.json"
-                    style="display:none;"
-                    onChange={(e) => {
-                      const file = (e.target as HTMLInputElement).files?.[0];
-                      if (!file) return;
-                      const reader = new FileReader();
-                      reader.onload = () => {
-                        try {
-                          const parsed = JSON.parse(String(reader.result || '{}'));
-                          const validated = parseProfileImportPayload(parsed);
-                          setSettings(validated);
-                          const { extensionConfig, scriptConfig } = splitSettings(validated);
-                          void saveExtensionPatch(extensionConfig);
-                          void saveScriptPatch(scriptConfig);
-                          setUpdateStatus(`Imported profile "${file.name}"`);
-                        } catch {
-                          setUpdateStatus('Invalid profile JSON file.');
-                        }
-                      };
-                      reader.readAsText(file);
-                      (e.target as HTMLInputElement).value = '';
-                    }}
-                  />
-                </label>
-                <button
-                  type="button"
-                  class="btn-sm"
-                  onClick={() => {
-                    if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-                      if (!window.confirm('Reset all GeoFS Extension settings to factory defaults?')) return;
-                    }
-                    const reset = mergeExtensionPatch(DEFAULT_SETTINGS, {});
-                    setSettings(reset);
-                    const { extensionConfig, scriptConfig } = splitSettings(reset);
-                    void saveExtensionPatch(extensionConfig);
-                    void saveScriptPatch(scriptConfig);
-                    setUpdateStatus('All settings reset to defaults.');
-                  }}
-                >
-                  Reset All to Defaults
-                </button>
               </div>
             </div>
           </div>

@@ -1247,4 +1247,121 @@ html[data-display-preset="ultrawide"][data-surface="options"] .surface-shell {
   }
 }
 
+/* --- Redesigned Options Screen (5-Domain Cockpit Configuration) --- */
+.surface-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.options-discovery-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.options-search-input {
+  flex: 1 1 240px;
+  min-width: 200px;
+}
+
+.domain-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.domain-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.addon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+.addon-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.addon-card--enabled {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.addon-switch-row {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.addon-title {
+  font-size: 13.5px;
+}
+
+.addon-card-desc {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.addon-meta-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.addon-meta-chip {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.addon-card-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.addon-advanced {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+
 

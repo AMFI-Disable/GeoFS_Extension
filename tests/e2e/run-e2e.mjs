@@ -155,6 +155,13 @@ async function run() {
     attachErrorTrap(optionsPage, 'options');
     await optionsPage.goto(`chrome-extension://${extId}/options/index.html`, { waitUntil: 'domcontentloaded' });
     await optionsPage.waitForSelector('[data-surface="options"]');
+    assert.equal(await optionsPage.title(), 'GeoFS_Extension');
+    assert.equal(await optionsPage.locator('.header .title').textContent(), 'GeoFS_Extension');
+    assert.equal(await optionsPage.locator('[data-domain-section]').count(), 5, 'Expected all 5 domain sections');
+    await optionsPage.fill('input[aria-label="Search addons"]', 'glideslope');
+    assert.equal(await optionsPage.locator('[data-addon-id]').count(), 1, 'Search should narrow to Flight Path Vector');
+    await optionsPage.fill('input[aria-label="Search addons"]', '');
+    assert.equal(await optionsPage.locator('[data-addon-id]').count(), 14, 'Clearing search should restore all 14 addons');
     await assertNoHorizontalOverflow(optionsPage, 'options-tab1');
 
     // Enable Overpowered Engines and Failure Simulator from Extension Settings tab
