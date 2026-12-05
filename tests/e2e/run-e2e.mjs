@@ -159,7 +159,22 @@ async function run() {
     assert.equal(await optionsPage.locator('.header .title').textContent(), 'GeoFS_Extension');
     assert.equal(await optionsPage.locator('[data-domain-section]').count(), 5, 'Expected all 5 domain sections');
     const optionsLayoutAudit = await optionsPage.evaluate(() => {
-      const tabTexts = Array.from(document.querySelectorAll('.tabs .tab-btn')).map((el) => (el.textContent || '').trim());
+      const tabEls = Array.from(document.querySelectorAll('.tabs .tab-btn'));
+      const tabTexts = tabEls.map((el) => (el.textContent || '').trim());
+      const tabRects = tabEls.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { height: r.height, centerY: r.top + r.height / 2 };
+      });
+      const headerControls = Array.from(document.querySelectorAll('.options-header-controls > *')).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { height: r.height, centerY: r.top + r.height / 2 };
+      });
+      const discoveryItems = Array.from(
+        document.querySelectorAll('.options-domain-tabs .chip-btn, .options-search-input, .options-status-group')
+      ).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { height: r.height, centerY: r.top + r.height / 2 };
+      });
       const shell = document.querySelector('.surface-shell');
       const shellRect = shell ? shell.getBoundingClientRect() : null;
       const globalCards = Array.from(document.querySelectorAll('.surface-grid-3 > .panel-card')).map((el) =>
@@ -173,6 +188,9 @@ async function run() {
       });
       return {
         tabTexts,
+        tabRects,
+        headerControls,
+        discoveryItems,
         shellWidth: shellRect?.width || 0,
         clientWidth: document.documentElement.clientWidth,
         globalCards,
@@ -182,6 +200,35 @@ async function run() {
     assert(
       optionsLayoutAudit.tabTexts.length === 5 && optionsLayoutAudit.tabTexts.every((t) => !/^\d+\./.test(t)),
       `Expected 5 unnumbered tab labels, got ${JSON.stringify(optionsLayoutAudit.tabTexts)}`
+    );
+    assert(
+      Math.max(...optionsLayoutAudit.tabRects.map((t) => t.height)) -
+        Math.min(...optionsLayoutAudit.tabRects.map((t) => t.height)) <=
+        1 &&
+        Math.max(...optionsLayoutAudit.tabRects.map((t) => t.centerY)) -
+          Math.min(...optionsLayoutAudit.tabRects.map((t) => t.centerY)) <=
+          1,
+      `Expected aligned equal-height tab buttons, got ${JSON.stringify(optionsLayoutAudit.tabRects)}`
+    );
+    assert(
+      optionsLayoutAudit.headerControls.length >= 3 &&
+        Math.max(...optionsLayoutAudit.headerControls.map((c) => c.height)) -
+          Math.min(...optionsLayoutAudit.headerControls.map((c) => c.height)) <=
+          1 &&
+        Math.max(...optionsLayoutAudit.headerControls.map((c) => c.centerY)) -
+          Math.min(...optionsLayoutAudit.headerControls.map((c) => c.centerY)) <=
+          1,
+      `Expected aligned equal-height header controls, got ${JSON.stringify(optionsLayoutAudit.headerControls)}`
+    );
+    assert(
+      optionsLayoutAudit.discoveryItems.length >= 8 &&
+        Math.max(...optionsLayoutAudit.discoveryItems.map((d) => d.height)) -
+          Math.min(...optionsLayoutAudit.discoveryItems.map((d) => d.height)) <=
+          1 &&
+        Math.max(...optionsLayoutAudit.discoveryItems.map((d) => d.centerY)) -
+          Math.min(...optionsLayoutAudit.discoveryItems.map((d) => d.centerY)) <=
+          1,
+      `Expected single-row aligned discovery bar items, got ${JSON.stringify(optionsLayoutAudit.discoveryItems)}`
     );
     assert(
       optionsLayoutAudit.clientWidth >= 1200 &&

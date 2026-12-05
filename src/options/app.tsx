@@ -290,105 +290,107 @@ export function App() {
 
   return (
     <div class="surface-shell">
-      <div class="header">
-        <div>
-          <div class="title">GeoFS_Extension</div>
-          <div class="muted-hint">
-            Changes write immediately to chrome.storage and sync to open GeoFS tabs.
-          </div>
-        </div>
-        <div class="chip-group">
-          <span class={`badge ${live?.simMajor ? 'badge--ok' : ''}`}>
-            {live?.simMajor ? `Live · GeoFS V${live.simMajor}` : 'GeoFS Standby'}
-          </span>
-          <span class="badge">{os.toUpperCase()}</span>
-          <button
-            type="button"
-            class="btn-sm"
-            onClick={async () => {
-              setUpdateStatus('Checking...');
-              const info = await checkForExtensionUpdate(true);
-              setUpdateInfo(info);
-              setUpdateStatus(info ? `Update v${info.latestVersion} found!` : `Up to date (v${getCurrentExtensionVersion()})`);
-            }}
-          >
-            Check Updates
-          </button>
-        </div>
-      </div>
-
-      {updateStatus && !updateInfo && (
-        <div class="muted-hint" style="margin-bottom:6px;text-align:right;font-size:11px;">
-          {updateStatus}
-        </div>
-      )}
-
-      <UpdateBanner info={updateInfo} showNotes />
-
-      <div class={`sync-banner ${activeTab ? 'sync-banner--live' : ''}`}>
-        <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
-          <span class={`sync-dot ${activeTab ? 'sync-dot--live' : ''}`} />
-          {activeTab ? (
-            <div style="min-width:0">
-              <strong>Synced with GeoFS</strong>
-              {live?.aircraftProfile ? (
-                <span style="color:var(--muted)">
-                  {' '}
-                  · {live.aircraftProfile.name} · {live.kias ?? '--'} kt · {live.altitude ?? '--'} ft
-                </span>
-              ) : (
-                <span style="color:var(--muted)"> · Connected to open simulator tab</span>
-              )}
+      <header class="options-topbar">
+        <div class="header">
+          <div class="options-brand">
+            <div class="options-brand-row">
+              <div class="title">GeoFS_Extension</div>
+              <span class="badge options-version-badge">v{getCurrentExtensionVersion()}</span>
             </div>
-          ) : (
-            <span style="color:var(--muted)">
-              No GeoFS tab open. Settings are stored in chrome.storage and apply on next GeoFS load.
+            <div class="muted-hint">
+              Changes write immediately to chrome.storage and sync to open GeoFS tabs.
+            </div>
+          </div>
+          <div class="options-header-controls">
+            {updateStatus && !updateInfo && <span class="badge badge--info">{updateStatus}</span>}
+            <span class={`badge ${live?.simMajor ? 'badge--ok' : ''}`}>
+              {live?.simMajor ? `Live · GeoFS V${live.simMajor}` : 'GeoFS Standby'}
             </span>
-          )}
-        </div>
-        {activeTab && (
-          <div style="display:flex;align-items:center;gap:6px">
-            {geofsTabs.length > 1 && (
-              <select
-                aria-label="Select GeoFS Tab"
-                value={activeTab.id}
-                onChange={(e) => setSelectedTabId(Number((e.target as HTMLSelectElement).value))}
-              >
-                {geofsTabs.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.url.includes('beta.') ? 'GeoFS V4' : 'GeoFS V3'} · {t.title.slice(0, 24)}
-                  </option>
-                ))}
-              </select>
-            )}
-            <button type="button" class="chip-btn active" onClick={() => void focusGeoFSTab(activeTab.id)}>
-              Jump to GeoFS
+            <span class="badge">{os.toUpperCase()}</span>
+            <button
+              type="button"
+              class="btn-sm"
+              onClick={async () => {
+                setUpdateStatus('Checking...');
+                const info = await checkForExtensionUpdate(true);
+                setUpdateInfo(info);
+                setUpdateStatus(
+                  info ? `Update v${info.latestVersion} available` : `Up to date (v${getCurrentExtensionVersion()})`
+                );
+              }}
+            >
+              Check Updates
             </button>
           </div>
-        )}
-      </div>
+        </div>
+
+        <UpdateBanner info={updateInfo} showNotes />
+
+        <div class={`sync-banner ${activeTab ? 'sync-banner--live' : ''}`}>
+          <div class="sync-banner-left">
+            <span class={`sync-dot ${activeTab ? 'sync-dot--live' : ''}`} />
+            {activeTab ? (
+              <div class="sync-banner-text">
+                <strong>Synced with GeoFS</strong>
+                {live?.aircraftProfile ? (
+                  <span style="color:var(--muted)">
+                    {' '}
+                    · {live.aircraftProfile.name} · {live.kias ?? '--'} kt · {live.altitude ?? '--'} ft
+                  </span>
+                ) : (
+                  <span style="color:var(--muted)"> · Connected to open simulator tab</span>
+                )}
+              </div>
+            ) : (
+              <span style="color:var(--muted)">
+                No GeoFS tab open. Settings are stored in chrome.storage and apply on next GeoFS load.
+              </span>
+            )}
+          </div>
+          {activeTab && (
+            <div class="sync-banner-actions">
+              {geofsTabs.length > 1 && (
+                <select
+                  aria-label="Select GeoFS Tab"
+                  value={activeTab.id}
+                  onChange={(e) => setSelectedTabId(Number((e.target as HTMLSelectElement).value))}
+                >
+                  {geofsTabs.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.url.includes('beta.') ? 'GeoFS V4' : 'GeoFS V3'} · {t.title.slice(0, 24)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button type="button" class="chip-btn active" onClick={() => void focusGeoFSTab(activeTab.id)}>
+                Jump to GeoFS
+              </button>
+            </div>
+          )}
+        </div>
+
+        <nav class="tabs" aria-label="Options Sections">
+          <button type="button" class={`tab-btn ${tab === 'extension' ? 'active' : ''}`} onClick={() => setTab('extension')}>
+            Extension Settings
+          </button>
+          <button type="button" class={`tab-btn ${tab === 'keyboard' ? 'active' : ''}`} onClick={() => setTab('keyboard')}>
+            Keyboard Translator
+          </button>
+          <button type="button" class={`tab-btn ${tab === 'script' ? 'active' : ''}`} onClick={() => setTab('script')}>
+            Script Parameters
+          </button>
+          <button type="button" class={`tab-btn ${tab === 'catalog' ? 'active' : ''}`} onClick={() => setTab('catalog')}>
+            Aircraft Catalog &amp; Checklists ({catalog.length})
+          </button>
+          <button type="button" class={`tab-btn ${tab === 'logbook' ? 'active' : ''}`} onClick={() => setTab('logbook')}>
+            Logbook &amp; Verification ({logbook.length})
+          </button>
+        </nav>
+      </header>
 
       {live?.aircraftProfile && (
         <AircraftEditor key={`live-${live.aircraftProfile.id}`} profile={live.aircraftProfile} />
       )}
-
-      <div class="tabs">
-        <button type="button" class={`tab-btn ${tab === 'extension' ? 'active' : ''}`} onClick={() => setTab('extension')}>
-          Extension Settings
-        </button>
-        <button type="button" class={`tab-btn ${tab === 'keyboard' ? 'active' : ''}`} onClick={() => setTab('keyboard')}>
-          Keyboard Translator
-        </button>
-        <button type="button" class={`tab-btn ${tab === 'script' ? 'active' : ''}`} onClick={() => setTab('script')}>
-          Script Parameters
-        </button>
-        <button type="button" class={`tab-btn ${tab === 'catalog' ? 'active' : ''}`} onClick={() => setTab('catalog')}>
-          Aircraft Catalog &amp; Checklists ({catalog.length})
-        </button>
-        <button type="button" class={`tab-btn ${tab === 'logbook' ? 'active' : ''}`} onClick={() => setTab('logbook')}>
-          Logbook &amp; Verification ({logbook.length})
-        </button>
-      </div>
 
       {tab === 'extension' && (
         <div>
@@ -407,7 +409,7 @@ export function App() {
           />
 
           <div class="options-discovery-bar">
-            <div class="chip-group" role="tablist" aria-label="Addon Domains">
+            <div class="options-domain-tabs" role="tablist" aria-label="Addon Domains">
               <button
                 type="button"
                 class={`chip-btn ${domainFilter === 'all' ? 'active' : ''}`}
@@ -427,7 +429,7 @@ export function App() {
               ))}
             </div>
 
-            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1;justify-content:flex-end">
+            <div class="options-search-controls">
               <input
                 type="search"
                 class="options-search-input"
@@ -436,7 +438,7 @@ export function App() {
                 value={addonSearch}
                 onInput={(e) => setAddonSearch((e.target as HTMLInputElement).value)}
               />
-              <div class="chip-group">
+              <div class="options-status-group" role="group" aria-label="Addon Status Filter">
                 {(['all', 'enabled', 'customized'] as const).map((st) => (
                   <button
                     type="button"
