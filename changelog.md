@@ -7,6 +7,19 @@
 
 ## [Unreleased]
 
+### Added
+
+- **In-Game HUD Collision Solver (`src/core/hud-collision.ts`)**: Added bounding-box collision avoidance against native GeoFS UI elements, GeoFS-native semantic status tokens, and [`tests/hud-overhaul.test.ts`](tests/hud-overhaul.test.ts).
+- **Redesigned Options Workspace (`src/options/`)**: Split the Options page into a 5-domain addon catalog (`addon-catalog.ts`, `addon-card.tsx`), global controls (`global-controls.tsx`), and [`tests/options-redesign.test.ts`](tests/options-redesign.test.ts).
+
+### Changed
+
+- **Options & Keyboard Settings Consolidation**: Updated `public/manifest.json` display name to `GeoFS_Extension`, merged keyboard translator settings into the Options workspace (`src/options/app.tsx`), and overhauled in-game HUD styles (`src/core/hud-styles.ts`) across extension and userscript bundles.
+
+### Fixed
+
+- **Options Presets & Topbar Layout**: Repaired flight mode and aircraft-class preset state synchronization (`src/types/settings.ts`, `src/shared/settings-store.ts`), aligned the Options topbar, and refined card layout with updated E2E coverage (`tests/e2e/run-e2e.mjs`).
+
 ---
 
 ## [0.5.0] - 2026-12-04
