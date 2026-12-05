@@ -628,9 +628,31 @@ async function run() {
     assert(clampedBox && clampedBox.x >= 0 && clampedBox.x + clampedBox.width <= 901, 'HUD should clamp within resized viewport');
     await simV3.setViewportSize({ width: 1280, height: 800 });
 
-    // 4. Verify AP++ Default Mount, then Switch to Standalone Autothrottle for Legacy Bar Parity
+    // 4. Verify AP++ Default Mount, Engage Roll Stability & Mode Controls, then Switch to Standalone Autothrottle
     console.log('[E2E] Verifying AP++ Default Mount & Standalone Autothrottle Parity...');
     await simV3.waitForSelector('#ap-pp-button', { timeout: 8000 });
+    await simV3.click('#ap-pp-button');
+    await simV3.waitForFunction(() => document.querySelector('#ap-pp-button')?.classList.contains('green-pad'), {
+      timeout: 5000
+    });
+    const apPpEngageCheck = await simV3.evaluate(() => {
+      const fmaText = document.querySelector('#ap-pp-button .ext-ap-pp-fma')?.textContent?.trim() || '';
+      const roll = Number(window.controls?.roll ?? 0);
+      return { fmaText, roll };
+    });
+    assert(apPpEngageCheck.fmaText !== 'STBY', `Expected active FMA label after AP++ engage, got ${apPpEngageCheck.fmaText}`);
+    assert(
+      Math.abs(apPpEngageCheck.roll) < 0.25,
+      `AP++ engage must not cause uncontrolled roll (roll=${apPpEngageCheck.roll})`
+    );
+    await simV3.evaluate(() => {
+      window.postMessage({ type: 'GEOFS_EXT_AP_PP_COMMAND', command: { type: 'setHalfBank', enabled: true } }, '*');
+      window.postMessage({ type: 'GEOFS_EXT_AP_PP_COMMAND', command: { type: 'levelWings' } }, '*');
+      window.postMessage({ type: 'GEOFS_EXT_AP_PP_COMMAND', command: { type: 'disengage' } }, '*');
+    });
+    await simV3.waitForFunction(() => !document.querySelector('#ap-pp-button')?.classList.contains('green-pad'), {
+      timeout: 5000
+    });
     await optionsPage.evaluate(async () => {
       const data = await chrome.storage.sync.get('geofs_ext_config');
       const cfg = data.geofs_ext_config || {};

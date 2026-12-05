@@ -13,6 +13,8 @@ export interface AircraftControlLimits {
   maxDescendVsFpm: number;
   alphaFloorAoaDeg: number;
   refKias: number;
+  rollGainScale: number;
+  pitchGainScale: number;
 }
 
 const CATEGORY_DEFAULTS: Record<AircraftCategory, AircraftControlLimits> = {
@@ -26,7 +28,9 @@ const CATEGORY_DEFAULTS: Record<AircraftCategory, AircraftControlLimits> = {
     maxClimbVsFpm: 1400,
     maxDescendVsFpm: -1600,
     alphaFloorAoaDeg: 15,
-    refKias: 110
+    refKias: 110,
+    rollGainScale: 0.85,
+    pitchGainScale: 0.85
   },
   turboprop: {
     minKias: 75,
@@ -38,7 +42,9 @@ const CATEGORY_DEFAULTS: Record<AircraftCategory, AircraftControlLimits> = {
     maxClimbVsFpm: 2200,
     maxDescendVsFpm: -2200,
     alphaFloorAoaDeg: 14.5,
-    refKias: 175
+    refKias: 175,
+    rollGainScale: 0.95,
+    pitchGainScale: 0.95
   },
   'airliner-twin': {
     minKias: 110,
@@ -50,7 +56,9 @@ const CATEGORY_DEFAULTS: Record<AircraftCategory, AircraftControlLimits> = {
     maxClimbVsFpm: 3200,
     maxDescendVsFpm: -3000,
     alphaFloorAoaDeg: 14.5,
-    refKias: 240
+    refKias: 240,
+    rollGainScale: 1.0,
+    pitchGainScale: 1.0
   },
   'airliner-quad': {
     minKias: 115,
@@ -62,19 +70,23 @@ const CATEGORY_DEFAULTS: Record<AircraftCategory, AircraftControlLimits> = {
     maxClimbVsFpm: 3000,
     maxDescendVsFpm: -3000,
     alphaFloorAoaDeg: 14.5,
-    refKias: 250
+    refKias: 250,
+    rollGainScale: 1.0,
+    pitchGainScale: 1.0
   },
   fighter: {
     minKias: 120,
     maxKias: 750,
     maxMach: 2.0,
-    maxBankDeg: 35,
+    maxBankDeg: 30,
     maxClimbPitchDeg: 22,
     maxDescendPitchDeg: -15,
     maxClimbVsFpm: 6000,
     maxDescendVsFpm: -5000,
     alphaFloorAoaDeg: 20,
-    refKias: 320
+    refKias: 320,
+    rollGainScale: 0.72,
+    pitchGainScale: 0.75
   },
   supersonic: {
     minKias: 135,
@@ -86,7 +98,9 @@ const CATEGORY_DEFAULTS: Record<AircraftCategory, AircraftControlLimits> = {
     maxClimbVsFpm: 4500,
     maxDescendVsFpm: -4000,
     alphaFloorAoaDeg: 17,
-    refKias: 340
+    refKias: 340,
+    rollGainScale: 0.72,
+    pitchGainScale: 0.78
   },
   rotorcraft: {
     minKias: 0,
@@ -98,7 +112,9 @@ const CATEGORY_DEFAULTS: Record<AircraftCategory, AircraftControlLimits> = {
     maxClimbVsFpm: 1500,
     maxDescendVsFpm: -1500,
     alphaFloorAoaDeg: 22,
-    refKias: 80
+    refKias: 80,
+    rollGainScale: 0.8,
+    pitchGainScale: 0.8
   },
   specialized: {
     minKias: 80,
@@ -110,7 +126,9 @@ const CATEGORY_DEFAULTS: Record<AircraftCategory, AircraftControlLimits> = {
     maxClimbVsFpm: 4000,
     maxDescendVsFpm: -4000,
     alphaFloorAoaDeg: 18,
-    refKias: 200
+    refKias: 200,
+    rollGainScale: 0.85,
+    pitchGainScale: 0.85
   }
 };
 

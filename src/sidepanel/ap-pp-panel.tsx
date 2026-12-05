@@ -66,10 +66,16 @@ export function ApPpPanel({ enabled, snapshot, aircraft, tabId, onEnable, extraC
           <div>
             <div class="telemetry-cell-label">VERT</div>
             <div class="fma-cell-value">{fma.vert}</div>
+            {fma.vertArmed && (
+              <div style="font-size:9px;color:var(--info);font-weight:700">{fma.vertArmed} ARM</div>
+            )}
           </div>
           <div>
             <div class="telemetry-cell-label">LAT</div>
             <div class="fma-cell-value">{fma.lat}</div>
+            {ap?.halfBank && (
+              <div style="font-size:9px;color:var(--warn);font-weight:700">15° BANK</div>
+            )}
           </div>
         </div>
 
@@ -94,15 +100,39 @@ export function ApPpPanel({ enabled, snapshot, aircraft, tabId, onEnable, extraC
           </button>
           <button
             type="button"
+            class={`btn-sm ${ap?.engaged && ap?.speedMode !== 'off' && ap?.lateralMode === 'off' && ap?.verticalMode === 'off' ? 'active' : ''}`}
+            onClick={() => send({ type: 'setAthrOnly', enabled: !(ap?.engaged && ap?.speedMode !== 'off' && ap?.lateralMode === 'off' && ap?.verticalMode === 'off') })}
+            title="Engage Autothrottle only (leaves roll and pitch manual)"
+          >
+            A/THR Only
+          </button>
+          <button
+            type="button"
+            class="btn-sm"
+            onClick={() => send({ type: 'levelWings' })}
+            title="Level wings to 0 deg bank and 0 fpm V/S"
+          >
+            LVL
+          </button>
+        </div>
+
+        <div class="chip-group">
+          <button
+            type="button"
+            class={`chip-btn ${ap?.halfBank ? 'active' : ''}`}
+            onClick={() => send({ type: 'setHalfBank', enabled: !(ap?.halfBank ?? false) })}
+            title="Limit bank angle to 15 degrees"
+          >
+            15° Bank
+          </button>
+          <button
+            type="button"
             class={`chip-btn ${ap?.envelopeProtection === false ? 'is-disabled-state' : 'active'}`}
             onClick={() => send({ type: 'setEnvelopeProtection', enabled: !(ap?.envelopeProtection ?? true) })}
             title="Alpha-floor, Vne/Mmo overspeed, and bank-angle protection"
           >
             Protection: {ap?.envelopeProtection === false ? 'OFF' : 'ON'}
           </button>
-        </div>
-
-        <div class="chip-group">
           <button type="button" class="chip-btn" onClick={() => send({ type: 'holdPresent', axis: 'all' })}>
             Hold All
           </button>
@@ -202,6 +232,14 @@ export function ApPpPanel({ enabled, snapshot, aircraft, tabId, onEnable, extraC
               {ap?.speedMode === 'mach' ? '+.01' : '+5'}
             </button>
           </div>
+          <button
+            type="button"
+            class="chip-btn"
+            onClick={() => send({ type: 'syncTarget', axis: 'spd' })}
+            title="Sync target speed to current airspeed"
+          >
+            SYNC
+          </button>
           <span class="muted-hint" style="font-weight:600">
             TGT: {ap?.speedMode === 'mach' ? `M${ap.targetMach.toFixed(2)}` : `${ap?.targetKias ?? 250} KTS`}
           </span>
@@ -220,7 +258,7 @@ export function ApPpPanel({ enabled, snapshot, aircraft, tabId, onEnable, extraC
         </div>
 
         <div class="chip-group">
-          {(['hdg', 'nav', 'latlon', 'hold', 'loc', 'off'] as const).map((m) => {
+          {(['rol', 'hdg', 'nav', 'latlon', 'hold', 'loc', 'off'] as const).map((m) => {
             const isSelected = m === 'nav' ? ap?.lateralMode === 'nav' || ap?.lateralMode === 'wpt' : ap?.lateralMode === m;
             return (
               <button
@@ -271,6 +309,14 @@ export function ApPpPanel({ enabled, snapshot, aircraft, tabId, onEnable, extraC
               onClick={() => send({ type: 'setHeading', deg: ((ap?.targetHdgDeg ?? 0) + 5) % 360 })}
             >
               +5°
+            </button>
+            <button
+              type="button"
+              class="chip-btn"
+              onClick={() => send({ type: 'syncTarget', axis: 'hdg' })}
+              title="Sync heading bug to current heading"
+            >
+              SYNC
             </button>
           </div>
         </div>
@@ -403,7 +449,7 @@ export function ApPpPanel({ enabled, snapshot, aircraft, tabId, onEnable, extraC
           <span class="section-heading">Vertical &amp; VNAV</span>
         </div>
         <div class="chip-group">
-          {(['alt', 'vs', 'flch', 'vnav', 'gs', 'off'] as const).map((m) => (
+          {(['pit', 'alt', 'vs', 'flch', 'vnav', 'gs', 'off'] as const).map((m) => (
             <button
               type="button"
               key={m}
@@ -452,6 +498,14 @@ export function ApPpPanel({ enabled, snapshot, aircraft, tabId, onEnable, extraC
             >
               +500
             </button>
+            <button
+              type="button"
+              class="chip-btn"
+              onClick={() => send({ type: 'syncTarget', axis: 'alt' })}
+              title="Sync altitude target to current altitude"
+            >
+              SYNC
+            </button>
           </div>
         </div>
 
@@ -464,6 +518,14 @@ export function ApPpPanel({ enabled, snapshot, aircraft, tabId, onEnable, extraC
               onClick={() => send({ type: 'setVs', fpm: null })}
             >
               Auto V/S
+            </button>
+            <button
+              type="button"
+              class="chip-btn"
+              onClick={() => send({ type: 'syncTarget', axis: 'vs' })}
+              title="Sync V/S target to current vertical speed"
+            >
+              SYNC
             </button>
             <input
               type="text"

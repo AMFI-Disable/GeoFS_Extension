@@ -1,4 +1,4 @@
-import type { FlightTelemetry, IModule, ModuleContext } from '../../types/module';
+import type { AircraftProfile, FlightTelemetry, IModule, ModuleContext } from '../../types/module';
 import type { ExtensionSettings } from '../../types/settings';
 import {
   computeAeroGainScale,
@@ -62,6 +62,8 @@ export class AutopilotPlusModule implements IModule {
   private targetMach = 0.78;
   private targetAltFt = 10000;
   private targetHdgDeg = 0;
+  private targetBankDeg = 0;
+  private targetPitchDeg = 0;
   private targetVsFpm = 0;
   private autoVs = true;
   private targetLat = 0;
@@ -77,6 +79,7 @@ export class AutopilotPlusModule implements IModule {
   private landingArmed = false;
   private landingRetarded = false;
   private envelopeProtection = true;
+  private halfBank = false;
   private hoverMode = false;
 
   private holdConfig: ApPpHoldConfig = {
@@ -92,6 +95,7 @@ export class AutopilotPlusModule implements IModule {
   private fma: ApPpFmaState = {
     thr: 'OFF',
     vert: 'OFF',
+    vertArmed: null,
     lat: 'OFF',
     protection: null
   };
@@ -114,6 +118,8 @@ export class AutopilotPlusModule implements IModule {
   private commandedThrottle: number | null = null;
   private commandedRoll: number | null = null;
   private commandedPitch: number | null = null;
+  private prevRollCmd = 0;
+  private prevPitchCmd = 0;
 
   private readonly rollPid = new PidController(0.028, 0.004, 0.012, -0.75, 0.75, 25);
   private readonly pitchPid = new PidController(0.036, 0.008, 0.014, -0.65, 0.65, 25);
@@ -129,8 +135,11 @@ export class AutopilotPlusModule implements IModule {
       onCommand: (cmd) => this.handleCommand(cmd),
       getState: () => ({
         engaged: this.engaged,
+        speedMode: this.speedMode,
         lateralMode: this.lateralMode,
+        verticalMode: this.verticalMode,
         landingArmed: this.landingArmed,
+        halfBank: this.halfBank,
         hoverMode: this.hoverMode,
         envelopeProtection: this.envelopeProtection,
         fma: this.fma
@@ -285,6 +294,28 @@ export class AutopilotPlusModule implements IModule {
     this.renderPad();
   }
 
+  public onAircraftTeardown(_prev: AircraftProfile | null): void {
+    this.hasCustomHeading = false;
+    this.hasCustomAltitude = false;
+    this.hasCustomSpeed = false;
+    this.prevRollCmd = 0;
+    this.prevPitchCmd = 0;
+    this.rollPid.reset();
+    this.pitchPid.reset();
+    this.speedPitchPid.reset();
+    this.vsToPitchPid.reset();
+    this.throttlePid.reset();
+    this.nativeSync.reset();
+    if (this.engaged) {
+      this.disengage('AIRCRAFT CHANGE');
+    }
+  }
+
+  public onAircraftReady(profile: AircraftProfile): void {
+    this.lastAircraftId = profile.id;
+    this.emitSnapshot(true);
+  }
+
   public destroy(): void {
     clearTimeout(this.disengageTimer);
     if (this.engaged) {
@@ -393,9 +424,20 @@ export class AutopilotPlusModule implements IModule {
               this.initHoldAtCurrent(this.lastTelemetry);
             }
             this.lateralMode = 'hold';
+          } else if (cmd.mode === 'rol') {
+            if (this.lastTelemetry) {
+              const limits = getAircraftControlLimits(this.lastTelemetry.aircraft);
+              const maxBank = Math.min(30, this.halfBank ? 15 : limits.maxBankDeg);
+              this.targetBankDeg =
+                Math.abs(this.lastTelemetry.roll) <= 6
+                  ? 0
+                  : clamp(Math.round(this.lastTelemetry.roll), -maxBank, maxBank);
+            }
+            this.lateralMode = 'rol';
           } else {
             this.lateralMode = cmd.mode;
           }
+          this.prevRollCmd = 0;
           this.rollPid.reset();
           break;
         case 'setAltitude':
@@ -420,10 +462,14 @@ export class AutopilotPlusModule implements IModule {
           break;
         case 'setVerticalMode':
           this.verticalMode = cmd.mode;
+          this.prevPitchCmd = 0;
           this.pitchPid.reset();
           this.speedPitchPid.reset();
           this.vsToPitchPid.reset();
           if (this.lastTelemetry) {
+            if (cmd.mode === 'pit') {
+              this.targetPitchDeg = clamp(Number(this.lastTelemetry.pitch.toFixed(1)), -12, 16);
+            }
             this.vsToPitchPid.seedIntegral(this.lastTelemetry.pitch);
           }
           break;
@@ -523,6 +569,47 @@ export class AutopilotPlusModule implements IModule {
           this.hoverMode = cmd.enabled;
           if (cmd.enabled && !this.engaged) {
             this.engage();
+          }
+          break;
+        case 'setHalfBank':
+          this.halfBank = cmd.enabled;
+          break;
+        case 'levelWings':
+          this.lateralMode = 'rol';
+          this.targetBankDeg = 0;
+          this.verticalMode = 'vs';
+          this.autoVs = false;
+          this.targetVsFpm = 0;
+          this.prevRollCmd = 0;
+          this.prevPitchCmd = 0;
+          this.rollPid.reset();
+          this.pitchPid.reset();
+          this.vsToPitchPid.reset();
+          if (this.lastTelemetry) {
+            this.vsToPitchPid.seedIntegral(this.lastTelemetry.pitch);
+          }
+          if (!this.engaged) this.engage();
+          break;
+        case 'syncTarget':
+          if (this.lastTelemetry) {
+            const t = this.lastTelemetry;
+            if (cmd.axis === 'hdg' || cmd.axis === 'all') {
+              this.targetHdgDeg = Math.round(normalizeHeading(t.heading));
+              this.hasCustomHeading = true;
+            }
+            if (cmd.axis === 'alt' || cmd.axis === 'all') {
+              this.targetAltFt = Math.max(0, Math.round(t.altitude / 50) * 50);
+              this.hasCustomAltitude = true;
+            }
+            if (cmd.axis === 'vs' || cmd.axis === 'all') {
+              this.targetVsFpm = clamp(Math.round(t.vs / 50) * 50, -6000, 6000);
+              this.autoVs = false;
+            }
+            if (cmd.axis === 'spd' || cmd.axis === 'all') {
+              this.targetKias = Math.max(40, Math.round(t.kias));
+              this.targetMach = Number(clamp(t.mach, 0.2, 3.0).toFixed(2));
+              this.hasCustomSpeed = true;
+            }
           }
           break;
       }
@@ -652,6 +739,8 @@ export class AutopilotPlusModule implements IModule {
     this.engageBaselineRoll = Number.isFinite(rawRoll) ? rawRoll : 0;
     this.engageBaselinePitch = Number.isFinite(rawPitch) ? rawPitch : 0;
     this.fma.protection = null;
+    this.prevRollCmd = 0;
+    this.prevPitchCmd = 0;
     this.rollPid.reset();
     this.pitchPid.reset();
     this.speedPitchPid.reset();
@@ -660,17 +749,26 @@ export class AutopilotPlusModule implements IModule {
     this.suppressThrottleAxis();
 
     if (this.lastTelemetry) {
+      const t = this.lastTelemetry;
+      const limits = getAircraftControlLimits(t.aircraft);
+      const maxBank = Math.min(30, this.halfBank ? 15 : limits.maxBankDeg);
       if (!this.hasCustomAltitude) {
-        this.targetAltFt = Math.max(0, Math.round(this.lastTelemetry.altitude / 50) * 50);
+        this.targetAltFt = Math.max(0, Math.round(t.altitude / 50) * 50);
       }
-      if (this.lateralMode === 'hdg' && !this.hasCustomHeading) {
-        this.targetHdgDeg = Math.round(normalizeHeading(this.lastTelemetry.heading));
+      if (!this.hasCustomHeading) {
+        this.targetHdgDeg = Math.round(normalizeHeading(t.heading));
       }
       if (!this.hasCustomSpeed) {
-        this.targetKias = Math.max(40, Math.round(this.lastTelemetry.kias));
+        this.targetKias = Math.max(40, Math.round(t.kias));
+        this.targetMach = Number(clamp(t.mach, 0.2, 3.0).toFixed(2));
       }
-      this.seedThrottleFromTelemetry(this.lastTelemetry);
-      this.vsToPitchPid.seedIntegral(this.lastTelemetry.pitch);
+      this.targetBankDeg = Math.abs(t.roll) <= 6 ? 0 : clamp(Math.round(t.roll), -maxBank, maxBank);
+      this.targetPitchDeg = clamp(Number(t.pitch.toFixed(1)), limits.maxDescendPitchDeg, limits.maxClimbPitchDeg);
+      if (!this.autoVs) {
+        this.targetVsFpm = clamp(Math.round(t.vs / 50) * 50, -6000, 6000);
+      }
+      this.seedThrottleFromTelemetry(t);
+      this.vsToPitchPid.seedIntegral(t.pitch);
     }
 
     this.ctx?.emitDiag?.('AP_PP_ENGAGED', {
@@ -690,6 +788,8 @@ export class AutopilotPlusModule implements IModule {
     this.commandedThrottle = null;
     this.commandedRoll = null;
     this.commandedPitch = null;
+    this.prevRollCmd = 0;
+    this.prevPitchCmd = 0;
     this.restoreThrottleAxis?.();
     this.restoreThrottleAxis = undefined;
     if (wasEngaged && this.padEl) {
@@ -824,15 +924,17 @@ export class AutopilotPlusModule implements IModule {
     limits: AircraftControlLimits
   ): void {
     const hydFail = this.activeFailures.has('hydraulics') || this.activeFailures.has('controls');
+    const baseMaxBank = Math.min(30, this.halfBank ? 15 : limits.maxBankDeg);
     const maxBank =
       this.lateralMode === 'hold' && t.kias < 180
-        ? Math.min(15, limits.maxBankDeg)
+        ? Math.min(15, baseMaxBank)
         : hydFail
-          ? Math.min(15, limits.maxBankDeg)
-          : limits.maxBankDeg;
+          ? Math.min(15, baseMaxBank)
+          : baseMaxBank;
 
     if (this.hoverMode) {
       const rollCmd = clamp(this.rollPid.stepMeasurement(0, t.roll, dt), -0.5, 0.5);
+      this.prevRollCmd = rollCmd;
       this.commandedRoll = Number(rollCmd.toFixed(3));
       this.ctx?.sim.setFlightControls({ roll: rollCmd });
       return;
@@ -840,6 +942,7 @@ export class AutopilotPlusModule implements IModule {
 
     if (this.lateralMode === 'off') {
       this.commandedRoll = null;
+      this.prevRollCmd = 0;
       this.activeLegTrackDeg = null;
       this.activeXteNm = null;
       return;
@@ -847,6 +950,7 @@ export class AutopilotPlusModule implements IModule {
 
     if (this.landingArmed && t.groundContact) {
       const rollCmd = clamp(this.rollPid.stepMeasurement(0, t.roll, dt), -0.4, 0.4);
+      this.prevRollCmd = rollCmd;
       this.commandedRoll = Number(rollCmd.toFixed(3));
       this.ctx?.sim.setFlightControls({ roll: rollCmd });
       return;
@@ -938,14 +1042,30 @@ export class AutopilotPlusModule implements IModule {
       this.pushNativeState(desiredHeading);
     }
 
-    const hdgErr = headingDeltaDeg(desiredHeading, t.heading);
-    const desiredBank = clamp(hdgErr * 0.85, -maxBank, maxBank);
-    const aeroScale = computeAeroGainScale(t.kias, limits);
-    const rollCmd = clamp(
+    let desiredBank: number;
+    if (this.lateralMode === 'rol') {
+      this.activeLegTrackDeg = null;
+      this.activeXteNm = null;
+      desiredBank = clamp(this.targetBankDeg, -maxBank, maxBank);
+    } else {
+      const hdgErr = headingDeltaDeg(desiredHeading, t.heading);
+      desiredBank = clamp(hdgErr * 0.85, -maxBank, maxBank);
+    }
+
+    const aeroScale = computeAeroGainScale(t.kias, limits) * limits.rollGainScale;
+    let rawRollCmd = clamp(
       this.rollPid.stepMeasurement(desiredBank, t.roll, dt) * aeroScale * (hydFail ? 0.5 : 1.0),
       -0.75,
       0.75
     );
+    if (t.roll > maxBank && rawRollCmd > 0) {
+      rawRollCmd = 0;
+    } else if (t.roll < -maxBank && rawRollCmd < 0) {
+      rawRollCmd = 0;
+    }
+    const maxRollStep = 2.4 * dt;
+    const rollCmd = clamp(rawRollCmd, this.prevRollCmd - maxRollStep, this.prevRollCmd + maxRollStep);
+    this.prevRollCmd = rollCmd;
 
     if (Number.isFinite(rollCmd)) {
       this.commandedRoll = Number(rollCmd.toFixed(3));
@@ -959,13 +1079,16 @@ export class AutopilotPlusModule implements IModule {
     limits: AircraftControlLimits,
     protection: ApPpFmaState['protection']
   ): void {
-    const aeroScale = computeAeroGainScale(t.kias, limits);
+    const aeroScale = computeAeroGainScale(t.kias, limits) * limits.pitchGainScale;
     const applyPitch = (desiredPitch: number, minOut = -0.65, maxOut = 0.65) => {
-      const pitchCmd = clamp(
+      const rawPitchCmd = clamp(
         this.pitchPid.stepMeasurement(desiredPitch, t.pitch, dt) * aeroScale,
         minOut,
         maxOut
       );
+      const maxPitchStep = 2.2 * dt;
+      const pitchCmd = clamp(rawPitchCmd, this.prevPitchCmd - maxPitchStep, this.prevPitchCmd + maxPitchStep);
+      this.prevPitchCmd = pitchCmd;
       if (Number.isFinite(pitchCmd)) {
         this.commandedPitch = Number(pitchCmd.toFixed(3));
         this.ctx?.sim.setFlightControls({ pitch: pitchCmd });
@@ -978,6 +1101,12 @@ export class AutopilotPlusModule implements IModule {
       return;
     }
 
+    if (this.verticalMode === 'off') {
+      this.commandedPitch = null;
+      this.prevPitchCmd = 0;
+      return;
+    }
+
     if (protection === 'ALPHA FLOOR') {
       applyPitch(-2, -0.6, 0.6);
       return;
@@ -987,8 +1116,9 @@ export class AutopilotPlusModule implements IModule {
       return;
     }
 
-    if (this.verticalMode === 'off') {
-      this.commandedPitch = null;
+    if (this.verticalMode === 'pit') {
+      const targetPitch = clamp(this.targetPitchDeg, limits.maxDescendPitchDeg, limits.maxClimbPitchDeg);
+      applyPitch(targetPitch);
       return;
     }
 
@@ -1005,21 +1135,27 @@ export class AutopilotPlusModule implements IModule {
 
     const altErr = this.targetAltFt - t.altitude;
 
-    if ((this.verticalMode === 'flch' || this.verticalMode === 'vnav') && Math.abs(altErr) > 250) {
-      const crossAlt = crossoverAltitudeFt(this.targetKias, this.targetMach);
-      const targetSpd =
-        this.speedMode === 'mach' || (this.verticalMode === 'vnav' && t.altitude >= crossAlt)
-          ? machToKias(this.targetMach, t.altitude)
-          : this.targetKias;
-      const spdDiff = t.kias - targetSpd;
-      const basePitch = altErr > 0 ? 7.5 : -4.5;
-      const desiredPitch = clamp(
-        basePitch + this.speedPitchPid.step(spdDiff, dt),
-        limits.maxDescendPitchDeg,
-        limits.maxClimbPitchDeg
-      );
-      applyPitch(desiredPitch);
-      return;
+    if (this.verticalMode === 'flch' || this.verticalMode === 'vnav') {
+      const captureBand = Math.max(150, Math.abs(t.vs) * 0.12);
+      if (Math.abs(altErr) <= captureBand) {
+        this.verticalMode = 'alt';
+        this.autoVs = true;
+      } else if (Math.abs(altErr) > 250) {
+        const crossAlt = crossoverAltitudeFt(this.targetKias, this.targetMach);
+        const targetSpd =
+          this.speedMode === 'mach' || (this.verticalMode === 'vnav' && t.altitude >= crossAlt)
+            ? machToKias(this.targetMach, t.altitude)
+            : this.targetKias;
+        const spdDiff = t.kias - targetSpd;
+        const basePitch = altErr > 0 ? 7.5 : -4.5;
+        const desiredPitch = clamp(
+          basePitch + this.speedPitchPid.step(spdDiff, dt),
+          limits.maxDescendPitchDeg,
+          limits.maxClimbPitchDeg
+        );
+        applyPitch(desiredPitch);
+        return;
+      }
     }
 
     let desiredVs = this.targetVsFpm;
@@ -1048,11 +1184,11 @@ export class AutopilotPlusModule implements IModule {
 
   private updateFmaLabels(): void {
     if (!this.engaged) {
-      this.fma = { thr: 'OFF', vert: 'OFF', lat: 'OFF', protection: this.fma.protection };
+      this.fma = { thr: 'OFF', vert: 'OFF', vertArmed: null, lat: 'OFF', protection: this.fma.protection };
       return;
     }
     if (this.hoverMode) {
-      this.fma = { thr: 'HOV', vert: 'ALT HOV', lat: 'LVL', protection: this.fma.protection };
+      this.fma = { thr: 'HOV', vert: 'ALT HOV', vertArmed: null, lat: 'LVL', protection: this.fma.protection };
       return;
     }
     const thr =
@@ -1074,34 +1210,44 @@ export class AutopilotPlusModule implements IModule {
     const vert =
       this.verticalMode === 'off'
         ? 'OFF'
-        : this.verticalMode === 'flare'
-          ? 'FLARE'
-          : this.verticalMode === 'flch'
-            ? 'FLCH'
-            : this.verticalMode === 'vnav'
-              ? 'VNAV'
-              : this.verticalMode === 'gs'
-                ? 'G/S'
-                : this.verticalMode === 'vs'
-                  ? this.autoVs
-                    ? 'V/S AUTO'
-                    : 'V/S'
-                  : 'ALT';
+        : this.verticalMode === 'pit'
+          ? 'PIT'
+          : this.verticalMode === 'flare'
+            ? 'FLARE'
+            : this.verticalMode === 'flch'
+              ? 'FLCH'
+              : this.verticalMode === 'vnav'
+                ? 'VNAV'
+                : this.verticalMode === 'gs'
+                  ? 'G/S'
+                  : this.verticalMode === 'vs'
+                    ? this.autoVs
+                      ? 'V/S AUTO'
+                      : 'V/S'
+                    : 'ALT';
+
+    const vertArmed =
+      (this.verticalMode === 'vs' || this.verticalMode === 'flch' || this.verticalMode === 'vnav') &&
+      Math.abs(this.targetAltFt - (this.lastTelemetry?.altitude ?? this.targetAltFt)) > 100
+        ? 'ALT'
+        : null;
 
     const lat =
       this.lateralMode === 'off'
         ? 'OFF'
-        : this.lateralMode === 'hold'
-          ? `HOLD ${this.holdConfig.phase === 'inbound' ? 'IN' : this.holdConfig.phase === 'outbound' ? 'OUT' : 'TRN'}`
-          : this.lateralMode === 'latlon'
-            ? 'LAT/LON'
-            : this.lateralMode === 'nav' || this.lateralMode === 'wpt'
-              ? 'NAV'
-              : this.lateralMode === 'loc'
-                ? 'LOC'
-                : 'HDG';
+        : this.lateralMode === 'rol'
+          ? 'ROL'
+          : this.lateralMode === 'hold'
+            ? `HOLD ${this.holdConfig.phase === 'inbound' ? 'IN' : this.holdConfig.phase === 'outbound' ? 'OUT' : 'TRN'}`
+            : this.lateralMode === 'latlon'
+              ? 'LAT/LON'
+              : this.lateralMode === 'nav' || this.lateralMode === 'wpt'
+                ? 'NAV'
+                : this.lateralMode === 'loc'
+                  ? 'LOC'
+                  : 'HDG';
 
-    this.fma = { thr, vert, lat, protection: this.fma.protection };
+    this.fma = { thr, vert, vertArmed, lat, protection: this.fma.protection };
   }
 
   private renderPad(): void {
@@ -1154,6 +1300,8 @@ export class AutopilotPlusModule implements IModule {
       targetMach: Number(this.targetMach.toFixed(2)),
       targetAltFt: this.targetAltFt,
       targetHdgDeg: this.targetHdgDeg,
+      targetBankDeg: this.targetBankDeg,
+      targetPitchDeg: this.targetPitchDeg,
       targetVsFpm: this.targetVsFpm,
       autoVs: this.autoVs,
       targetLat: this.targetLat,
@@ -1167,6 +1315,7 @@ export class AutopilotPlusModule implements IModule {
       landingArmed: this.landingArmed,
       landingRetarded: this.landingRetarded,
       envelopeProtection: this.envelopeProtection,
+      halfBank: this.halfBank,
       hoverMode: this.hoverMode,
       isRotorcraft:
         t?.aircraft?.category === 'rotorcraft' ||
@@ -1203,7 +1352,7 @@ export class AutopilotPlusModule implements IModule {
 
     if (delta.courseDeg !== undefined) {
       this.targetHdgDeg = delta.courseDeg;
-      this.hasCustomHeading = true;
+      if (this.engaged) this.hasCustomHeading = true;
       changed = true;
     }
     if (delta.speedMode !== undefined) {
@@ -1211,7 +1360,7 @@ export class AutopilotPlusModule implements IModule {
       changed = true;
     }
     if (delta.speedValue !== undefined) {
-      this.hasCustomSpeed = true;
+      if (this.engaged) this.hasCustomSpeed = true;
       if (this.speedMode === 'mach') {
         this.targetMach = clamp(delta.speedValue, 0.2, 3.0);
       } else {
@@ -1221,7 +1370,7 @@ export class AutopilotPlusModule implements IModule {
     }
     if (delta.altitudeFt !== undefined) {
       this.targetAltFt = clamp(delta.altitudeFt, 0, 80000);
-      this.hasCustomAltitude = true;
+      if (this.engaged) this.hasCustomAltitude = true;
       changed = true;
     }
     if (delta.vsFpm !== undefined) {

@@ -1,6 +1,6 @@
 import { buildTopbarPadStyles } from '../../shared/topbar-styles';
 import type { ModuleContext } from '../../types/module';
-import type { ApPpCommand, ApPpFmaState, ApPpLateralMode } from './types';
+import type { ApPpCommand, ApPpFmaState, ApPpLateralMode, ApPpSpeedMode, ApPpVerticalMode } from './types';
 
 export const AP_PP_PAD_STYLES = `
   .ext-ap-pp-bar,
@@ -40,8 +40,11 @@ export const AP_PP_PAD_STYLES = `
 
 export interface ApPpUiState {
   engaged: boolean;
+  speedMode?: ApPpSpeedMode;
   lateralMode: ApPpLateralMode;
+  verticalMode?: ApPpVerticalMode;
   landingArmed: boolean;
+  halfBank?: boolean;
   hoverMode: boolean;
   envelopeProtection: boolean;
   fma: ApPpFmaState;
@@ -107,9 +110,9 @@ export function mountApPpUi(
 
   if (typeof context.anchors?.registerHudTab === 'function') {
     const hudTab = document.createElement('div');
-    hudTab.style.cssText = 'display:flex;flex-direction:column;gap:5px;font-size:10px;color:#e5e7eb;';
+    hudTab.style.cssText = 'display:flex;flex-direction:column;gap:5px;font-size:10px;color:var(--geofs-ext-fg,#f8fafc);';
     const fmaRow = document.createElement('div');
-    fmaRow.style.cssText = 'font-family:monospace;font-size:10px;font-weight:700;color:#fbbf24;display:flex;justify-content:space-between;';
+    fmaRow.style.cssText = 'font-family:var(--geofs-ext-font-mono,monospace);font-size:10px;font-weight:700;color:var(--geofs-ext-status-caution,#f59e0b);display:flex;justify-content:space-between;';
     fmaRow.textContent = 'AP++ STBY';
     hudFmaEl = fmaRow;
 
@@ -119,45 +122,56 @@ export function mountApPpUi(
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = label;
-      b.style.cssText = 'background:rgba(255,255,255,0.06);color:#e5e7eb;border:1px solid rgba(255,255,255,0.16);border-radius:4px;padding:4px 4px;font-size:9px;font-weight:700;cursor:pointer;';
+      b.style.cssText = 'background:var(--geofs-ext-btn-bg,rgba(255,255,255,0.06));color:var(--geofs-ext-btn-fg,#e5e7eb);border:1px solid var(--geofs-ext-border,rgba(255,255,255,0.16));border-radius:4px;padding:4px 4px;font-size:9px;font-weight:700;cursor:pointer;';
       b.addEventListener('click', onClick);
       return b;
     };
 
     const masterBtn = makeBtn('AP++', () => handlers.onCommand({ type: 'toggle' }));
+    const athrBtn = makeBtn('A/THR', () => {
+      const s = handlers.getState();
+      const isAthrOnly = s.engaged && s.speedMode !== 'off' && s.lateralMode === 'off' && s.verticalMode === 'off';
+      handlers.onCommand({ type: 'setAthrOnly', enabled: !isAthrOnly });
+    });
+    const lvlBtn = makeBtn('LVL', () => handlers.onCommand({ type: 'levelWings' }));
     const holdAllBtn = makeBtn('HOLD ALL', () => handlers.onCommand({ type: 'holdPresent', axis: 'all' }));
-    const raceBtn = makeBtn('RACETRACK', () => handlers.onCommand({ type: 'holdHere' }));
+    const halfBankBtn = makeBtn('15° BNK', () => handlers.onCommand({ type: 'setHalfBank', enabled: !handlers.getState().halfBank }));
     const ldgBtn = makeBtn('LDG ARM', () => handlers.onCommand({ type: 'setLandingArm', armed: !handlers.getState().landingArmed }));
+    const raceBtn = makeBtn('HOLD', () => handlers.onCommand({ type: 'holdHere' }));
     const hoverBtn = makeBtn('HOVER', () => handlers.onCommand({ type: 'setHoverMode', enabled: !handlers.getState().hoverMode }));
     const protBtn = makeBtn('PROT', () => handlers.onCommand({ type: 'setEnvelopeProtection', enabled: !handlers.getState().envelopeProtection }));
-    btnGrid.append(masterBtn, holdAllBtn, raceBtn, ldgBtn, hoverBtn, protBtn);
+    btnGrid.append(masterBtn, athrBtn, lvlBtn, holdAllBtn, halfBankBtn, ldgBtn, raceBtn, hoverBtn, protBtn);
 
     syncHudTab = () => {
       const s = handlers.getState();
+      const armedText = s.fma.vertArmed ? ` (${s.fma.vertArmed})` : '';
       fmaRow.textContent = s.engaged
-        ? `${s.fma.thr} · ${s.fma.vert} · ${s.fma.lat}${s.fma.protection ? ` [${s.fma.protection}]` : ''}`
+        ? `${s.fma.thr} · ${s.fma.vert}${armedText} · ${s.fma.lat}${s.fma.protection ? ` [${s.fma.protection}]` : ''}`
         : 'AP++ STBY';
       fmaRow.style.color = s.fma.protection
-        ? '#f87171'
+        ? 'var(--geofs-ext-status-warning,#ef4444)'
         : s.engaged
-          ? '#4ade80'
-          : '#9ca3af';
+          ? 'var(--geofs-ext-status-active,#4caf50)'
+          : 'var(--geofs-ext-muted,#9ca3af)';
       const mark = (b: HTMLButtonElement, state: 'active' | 'disabled' | 'idle') => {
         if (state === 'active') {
-          b.style.borderColor = '#22c55e';
-          b.style.color = '#4ade80';
-          b.style.background = 'rgba(34, 197, 94, 0.16)';
+          b.style.borderColor = 'var(--geofs-ext-status-active,#22c55e)';
+          b.style.color = 'var(--geofs-ext-status-active,#4ade80)';
+          b.style.background = 'var(--geofs-ext-surface,rgba(34, 197, 94, 0.16))';
         } else if (state === 'disabled') {
-          b.style.borderColor = '#ef4444';
-          b.style.color = '#f87171';
-          b.style.background = 'rgba(239, 68, 68, 0.16)';
+          b.style.borderColor = 'var(--geofs-ext-status-warning,#ef4444)';
+          b.style.color = 'var(--geofs-ext-status-warning,#f87171)';
+          b.style.background = 'var(--geofs-ext-surface,rgba(239, 68, 68, 0.16))';
         } else {
           b.style.borderColor = 'var(--geofs-ext-border, rgba(156, 163, 175, 0.35))';
-          b.style.color = '#9ca3af';
-          b.style.background = 'rgba(255, 255, 255, 0.04)';
+          b.style.color = 'var(--geofs-ext-muted, #9ca3af)';
+          b.style.background = 'var(--geofs-ext-btn-bg, rgba(255, 255, 255, 0.04))';
         }
       };
+      const isAthrOnly = s.engaged && s.speedMode !== 'off' && s.lateralMode === 'off' && s.verticalMode === 'off';
       mark(masterBtn, s.engaged ? 'active' : 'idle');
+      mark(athrBtn, isAthrOnly ? 'active' : 'idle');
+      mark(halfBankBtn, s.halfBank ? 'active' : 'idle');
       mark(raceBtn, s.engaged && s.lateralMode === 'hold' ? 'active' : 'idle');
       mark(ldgBtn, s.landingArmed ? 'active' : 'idle');
       mark(hoverBtn, s.engaged && s.hoverMode ? 'active' : 'idle');

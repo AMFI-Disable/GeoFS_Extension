@@ -1,5 +1,5 @@
-export type ApPpLateralMode = 'off' | 'hdg' | 'nav' | 'latlon' | 'wpt' | 'hold' | 'loc';
-export type ApPpVerticalMode = 'off' | 'alt' | 'vs' | 'flch' | 'vnav' | 'gs' | 'flare';
+export type ApPpLateralMode = 'off' | 'rol' | 'hdg' | 'nav' | 'latlon' | 'wpt' | 'hold' | 'loc';
+export type ApPpVerticalMode = 'off' | 'pit' | 'alt' | 'vs' | 'flch' | 'vnav' | 'gs' | 'flare';
 export type ApPpSpeedMode = 'off' | 'kts' | 'mach';
 export type ApPpHoldTurnDir = 'R' | 'L';
 export type ApPpHoldEntryType = 'direct' | 'parallel' | 'teardrop';
@@ -26,6 +26,7 @@ export interface ApPpHoldConfig {
 export interface ApPpFmaState {
   thr: string;
   vert: string;
+  vertArmed?: string | null;
   lat: string;
   protection: 'ALPHA FLOOR' | 'OVERSPEED' | 'BANK LIMIT' | 'STICK DISC' | null;
 }
@@ -48,6 +49,8 @@ export interface ApPpSnapshot {
   targetMach: number;
   targetAltFt: number;
   targetHdgDeg: number;
+  targetBankDeg: number;
+  targetPitchDeg: number;
   targetVsFpm: number;
   autoVs: boolean;
   targetLat: number;
@@ -61,6 +64,7 @@ export interface ApPpSnapshot {
   landingArmed: boolean;
   landingRetarded: boolean;
   envelopeProtection: boolean;
+  halfBank: boolean;
   hoverMode: boolean;
   isRotorcraft: boolean;
   ktas: number;
@@ -99,4 +103,7 @@ export type ApPpCommand =
   | { type: 'setLandingArm'; armed: boolean }
   | { type: 'setEnvelopeProtection'; enabled: boolean }
   | { type: 'setHoverMode'; enabled: boolean }
-  | { type: 'setAthrOnly'; enabled: boolean };
+  | { type: 'setAthrOnly'; enabled: boolean }
+  | { type: 'setHalfBank'; enabled: boolean }
+  | { type: 'levelWings' }
+  | { type: 'syncTarget'; axis: 'hdg' | 'alt' | 'vs' | 'spd' | 'all' };

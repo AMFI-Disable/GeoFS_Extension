@@ -803,4 +803,134 @@ describe('AutopilotPlusModule', () => {
     mod.destroy();
     g.window = prevWindow;
   });
+
+  it('captures live flight state on engage, enforces bank limits, isolates A/THR-only, captures ALT, and resets on teardown', () => {
+    const sim = new SimAdapter();
+    const anchors = new AnchorManager();
+    anchors.init();
+    const snapshots: ApPpSnapshot[] = [];
+
+    const ctx: ModuleContext = {
+      sim,
+      audio: new AudioEngine(),
+      anchors,
+      keybinds: new KeybindManager(),
+      getSettings: () => DEFAULT_SETTINGS,
+      updateSettings: () => {},
+      emitEvent: (ev, detail) => {
+        if (ev === 'autopilot-pp:state' && detail) snapshots.push(detail as unknown as ApPpSnapshot);
+      },
+      onEvent: () => () => {}
+    };
+
+    const controlsObj: Record<string, unknown> = {
+      throttle: 0.5,
+      rawRoll: 0,
+      rawPitch: 0,
+      roll: 0,
+      pitch: 0
+    };
+    const nativeAp = {
+      on: false,
+      values: { course: 0, altitude: 0, speed: 120, verticalSpeed: 0 },
+      turnOff() {
+        this.on = false;
+      }
+    };
+
+    const g = globalThis as unknown as { window?: Record<string, unknown>; controls?: Record<string, unknown> };
+    const prevWindow = g.window;
+    g.window = {
+      controls: controlsObj,
+      geofs: { autopilot: nativeAp, version: '4.0' },
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
+    g.controls = controlsObj;
+
+    const mod = new AutopilotPlusModule();
+    mod.init(ctx);
+
+    // 1. Capture-on-engage: even if native AP values had stale 000°, engaging captures live 245° / 12000 ft / 230 kts without roll jerk
+    mod.update(makeTelemetry({ timestamp: 1000, heading: 245, altitude: 12000, kias: 230, roll: 1, pitch: 2 }));
+    nativeAp.values.course = 10;
+    mod.update(makeTelemetry({ timestamp: 1300, heading: 245, altitude: 12000, kias: 230, roll: 1, pitch: 2 }));
+    mod.handleCommand({ type: 'engage' });
+    let latest = snapshots[snapshots.length - 1];
+    expect(latest.targetHdgDeg).toBe(245);
+    expect(latest.targetAltFt).toBe(12000);
+    expect(latest.targetKias).toBe(230);
+
+    mod.update(makeTelemetry({ timestamp: 1350, dt: 0.05, heading: 245, altitude: 12000, kias: 230, roll: 0, pitch: 2 }));
+    expect(Math.abs(Number(controlsObj.roll))).toBeLessThan(0.05);
+
+    // 2. Shortest-path turn across 350° -> 010° turns RIGHT (+roll), and 010° -> 350° turns LEFT (-roll)
+    mod.handleCommand({ type: 'setHeading', deg: 10 });
+    mod.update(makeTelemetry({ timestamp: 1450, dt: 0.1, heading: 350, roll: 0, altitude: 12000, kias: 230 }));
+    expect(Number(controlsObj.roll)).toBeGreaterThan(0.02);
+
+    mod.handleCommand({ type: 'setHeading', deg: 350 });
+    mod.update(makeTelemetry({ timestamp: 1550, dt: 0.1, heading: 10, roll: 0, altitude: 12000, kias: 230 }));
+    mod.update(makeTelemetry({ timestamp: 1650, dt: 0.1, heading: 10, roll: 0, altitude: 12000, kias: 230 }));
+    expect(Number(controlsObj.roll)).toBeLessThan(-0.02);
+
+    // 3. Bank-angle clamping & Half-Bank 15° recovery: if roll exceeds maxBank (e.g. 28° > 15°), never command further positive roll
+    mod.handleCommand({ type: 'setHalfBank', enabled: true });
+    mod.handleCommand({ type: 'setHeading', deg: 90 });
+    mod.update(makeTelemetry({ timestamp: 1750, dt: 0.1, heading: 10, roll: 28, altitude: 12000, kias: 230 }));
+    expect(Number(controlsObj.roll)).toBeLessThanOrEqual(0);
+    mod.handleCommand({ type: 'setHalfBank', enabled: false });
+
+    // 4. LVL wings-level recovery
+    mod.handleCommand({ type: 'levelWings' });
+    latest = snapshots[snapshots.length - 1];
+    expect(latest.lateralMode).toBe('rol');
+    expect(latest.targetBankDeg).toBe(0);
+    expect(latest.verticalMode).toBe('vs');
+    expect(latest.targetVsFpm).toBe(0);
+
+    // 5. ALT capture armed in VS/FLCH and transitions smoothly to ALT on arrival
+    mod.handleCommand({ type: 'setAltitude', feet: 14000 });
+    mod.handleCommand({ type: 'setVerticalMode', mode: 'vs' });
+    mod.handleCommand({ type: 'setVs', fpm: 1500 });
+    mod.update(makeTelemetry({ timestamp: 1850, dt: 0.1, heading: 90, roll: 0, altitude: 12500, vs: 1400 }));
+    latest = snapshots[snapshots.length - 1];
+    expect(latest.fma.vertArmed).toBe('ALT');
+
+    mod.update(makeTelemetry({ timestamp: 2050, dt: 0.1, heading: 90, roll: 0, altitude: 13920, vs: 1400 }));
+    latest = snapshots[snapshots.length - 1];
+    expect(latest.verticalMode).toBe('alt');
+    expect(latest.fma.vertArmed).toBeNull();
+
+    // 6. A/THR-only axis isolation: touches throttle ONLY, never roll or pitch (even at low speed / high AoA)
+    controlsObj.roll = 0;
+    controlsObj.pitch = 0;
+    mod.handleCommand({ type: 'setAthrOnly', enabled: true });
+    mod.handleCommand({ type: 'setSpeed', value: 220 });
+    mod.update(
+      makeTelemetry({
+        timestamp: 2250,
+        dt: 0.1,
+        kias: 90,
+        aoa: 18,
+        aglFeet: 1500,
+        roll: 20,
+        pitch: 10,
+        altitude: 14000
+      })
+    );
+    expect(controlsObj.roll).toBe(0);
+    expect(controlsObj.pitch).toBe(0);
+    latest = snapshots[snapshots.length - 1];
+    expect(latest.commandedThrottle).not.toBeNull();
+
+    // 7. Aircraft-switch teardown disengages cleanly and resets targets
+    mod.onAircraftTeardown(makeTelemetry().aircraft);
+    latest = snapshots[snapshots.length - 1];
+    expect(latest.engaged).toBe(false);
+    mod.onAircraftReady({ ...makeTelemetry().aircraft!, id: '999', name: 'Cessna 172' });
+
+    mod.destroy();
+    g.window = prevWindow;
+  });
 });
