@@ -256,6 +256,79 @@ async function run() {
     assert.equal(await optionsPage.locator('[data-addon-id]').count(), 14, 'Clearing search should restore all 14 addons');
     await assertNoHorizontalOverflow(optionsPage, 'options-tab1');
 
+    // Verify Standard, Airliner IFR, Casual, All On, and All Off preset/bulk buttons end-to-end + reload persistence
+    const presetChecks = [
+      {
+        button: 'Airliner IFR',
+        expectedCount: 11,
+        checkedIds: ['autopilot-pp', 'failure-simulator'],
+        uncheckedIds: ['overpowered-engines', 'autothrottle']
+      },
+      {
+        button: 'Casual',
+        expectedCount: 10,
+        checkedIds: ['autopilot-pp', 'overpowered-engines'],
+        uncheckedIds: ['failure-simulator', 'checklist-system']
+      },
+      {
+        button: 'All Off',
+        expectedCount: 0,
+        checkedIds: [],
+        uncheckedIds: ['autopilot-pp', 'overpowered-engines', 'failure-simulator']
+      },
+      {
+        button: 'All On',
+        expectedCount: 13,
+        checkedIds: ['autopilot-pp', 'overpowered-engines', 'failure-simulator', 'satellite-imagery'],
+        uncheckedIds: ['autothrottle']
+      },
+      {
+        button: 'Standard',
+        expectedCount: 10,
+        checkedIds: ['autopilot-pp', 'checklist-system', 'information-display'],
+        uncheckedIds: ['overpowered-engines', 'failure-simulator', 'autothrottle']
+      }
+    ];
+
+    const readAddonToggleStates = () =>
+      optionsPage.evaluate(() => {
+        const states = {};
+        for (const card of document.querySelectorAll('[data-addon-id]')) {
+          const id = card.getAttribute('data-addon-id');
+          const cb = card.querySelector('.addon-switch-row input[type="checkbox"]');
+          if (id && cb) states[id] = Boolean(cb.checked);
+        }
+        return states;
+      });
+
+    for (const check of presetChecks) {
+      await optionsPage.click(`.preset-row button:has-text("${check.button}")`);
+      await optionsPage.waitForSelector('[data-preset-status]');
+      await optionsPage.waitForFunction(
+        (expected) =>
+          Array.from(document.querySelectorAll('[data-addon-id] .addon-switch-row input[type="checkbox"]')).filter(
+            (el) => el.checked
+          ).length === expected,
+        check.expectedCount
+      );
+      await optionsPage.waitForTimeout(80);
+      await optionsPage.reload({ waitUntil: 'domcontentloaded' });
+      await optionsPage.waitForSelector('[data-addon-id]');
+      const persisted = await readAddonToggleStates();
+      const persistedEnabled = Object.values(persisted).filter(Boolean).length;
+      assert.equal(
+        persistedEnabled,
+        check.expectedCount,
+        `Preset "${check.button}" should persist ${check.expectedCount} enabled modules across reload`
+      );
+      for (const id of check.checkedIds) {
+        assert.equal(persisted[id], true, `Preset "${check.button}" should keep ${id} enabled after reload`);
+      }
+      for (const id of check.uncheckedIds) {
+        assert.equal(persisted[id], false, `Preset "${check.button}" should keep ${id} disabled after reload`);
+      }
+    }
+
     // Enable Overpowered Engines and Failure Simulator from Extension Settings tab
     for (const label of ['Overpowered Engines', 'Failure Simulator']) {
       const row = optionsPage.locator('label.switch-row', { hasText: label });

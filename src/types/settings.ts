@@ -317,6 +317,7 @@ export const FLIGHT_MODE_PRESETS: Record<FlightModePresetId, FlightModePreset> =
       fuelRealisticTanks: false,
       fuelAutoRefuel: false,
       failureProbabilitiesEnabled: false,
+      failureProbabilityIntervalSec: DEFAULT_SCRIPT_CONFIG.failureProbabilityIntervalSec,
       checklistEnforceMandatoryGates: true
     }
   },
@@ -350,10 +351,34 @@ export const FLIGHT_MODE_PRESETS: Record<FlightModePresetId, FlightModePreset> =
       fuelRealisticTanks: false,
       fuelAutoRefuel: true,
       failureProbabilitiesEnabled: false,
+      failureProbabilityIntervalSec: DEFAULT_SCRIPT_CONFIG.failureProbabilityIntervalSec,
       checklistEnforceMandatoryGates: false
     }
   }
 };
+
+export function matchesFlightPreset(settings: ExtensionSettings, presetId: FlightModePresetId): boolean {
+  const preset = FLIGHT_MODE_PRESETS[presetId];
+  const expectedModules = normalizeModuleMutualExclusion(preset.modules);
+  for (const [id, enabled] of Object.entries(expectedModules)) {
+    if (Boolean(settings.modules[id]) !== Boolean(enabled)) return false;
+  }
+  for (const [key, value] of Object.entries(preset.scriptPatch) as Array<[keyof ScriptConfig, unknown]>) {
+    if (settings[key] !== value) return false;
+  }
+  return true;
+}
+
+export function buildBulkModulesPatch(
+  mode: 'all' | 'none',
+  moduleIds: readonly string[]
+): Record<string, boolean> {
+  const nextModules: Record<string, boolean> = {};
+  for (const id of moduleIds) {
+    nextModules[id] = mode === 'all';
+  }
+  return normalizeModuleMutualExclusion(nextModules);
+}
 
 export function splitSettings(settings: ExtensionSettings): {
   extensionConfig: ExtensionConfig;

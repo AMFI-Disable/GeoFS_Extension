@@ -5,6 +5,7 @@ import { mergeExtensionPatch, saveExtensionPatch, saveScriptPatch } from '../sha
 import {
   DEFAULT_SETTINGS,
   SETTINGS_SCHEMA_VERSION,
+  matchesFlightPreset,
   parseProfileImportPayload,
   splitSettings,
   type AircraftClassGroup,
@@ -26,6 +27,7 @@ const AIRCRAFT_CLASS_GROUPS: ReadonlyArray<{ id: AircraftClassGroup; label: stri
 export interface GlobalControlsProps {
   settings: ExtensionSettings;
   displayInfo: DisplayProfile;
+  presetStatus: string;
   profileStatus: string;
   onPatchExt: (patch: Partial<ExtensionSettings>) => void;
   onApplyFlightPreset: (id: FlightModePresetId) => void;
@@ -37,6 +39,7 @@ export interface GlobalControlsProps {
 export function GlobalControls({
   settings,
   displayInfo,
+  presetStatus,
   profileStatus,
   onPatchExt,
   onApplyFlightPreset,
@@ -44,6 +47,12 @@ export function GlobalControls({
   onReplaceAllSettings,
   onProfileStatus
 }: GlobalControlsProps) {
+  const moduleValues = Object.values(settings.modules);
+  const allOnActive =
+    moduleValues.length > 0 &&
+    Object.entries(settings.modules).every(([id, val]) => (id === 'autothrottle' ? !val : Boolean(val)));
+  const allOffActive = moduleValues.length > 0 && moduleValues.every((val) => !val);
+
   return (
     <div class="surface-grid-3" style="margin-bottom:12px">
       <div class="panel-card">
@@ -102,22 +111,47 @@ export function GlobalControls({
           </select>
         </div>
         <div class="preset-row" style="margin-top:auto;padding-top:8px">
-          <button type="button" class="btn-sm btn-accent" onClick={() => onApplyFlightPreset('standard')}>
+          <button
+            type="button"
+            class={`btn-sm ${matchesFlightPreset(settings, 'standard') ? 'btn-accent' : ''}`}
+            onClick={() => onApplyFlightPreset('standard')}
+          >
             Standard
           </button>
-          <button type="button" class="btn-sm" onClick={() => onApplyFlightPreset('airliner-ifr')}>
+          <button
+            type="button"
+            class={`btn-sm ${matchesFlightPreset(settings, 'airliner-ifr') ? 'btn-accent' : ''}`}
+            onClick={() => onApplyFlightPreset('airliner-ifr')}
+          >
             Airliner IFR
           </button>
-          <button type="button" class="btn-sm" onClick={() => onApplyFlightPreset('casual')}>
+          <button
+            type="button"
+            class={`btn-sm ${matchesFlightPreset(settings, 'casual') ? 'btn-accent' : ''}`}
+            onClick={() => onApplyFlightPreset('casual')}
+          >
             Casual
           </button>
-          <button type="button" class="btn-sm" onClick={() => onApplyBulkModules('all')}>
+          <button
+            type="button"
+            class={`btn-sm ${allOnActive ? 'btn-accent' : ''}`}
+            onClick={() => onApplyBulkModules('all')}
+          >
             All On
           </button>
-          <button type="button" class="btn-sm" onClick={() => onApplyBulkModules('none')}>
+          <button
+            type="button"
+            class={`btn-sm ${allOffActive ? 'btn-accent' : ''}`}
+            onClick={() => onApplyBulkModules('none')}
+          >
             All Off
           </button>
         </div>
+        {presetStatus && (
+          <div class="badge badge--ok" data-preset-status style="margin-top:6px;align-self:flex-start">
+            {presetStatus}
+          </div>
+        )}
       </div>
 
       <div class="panel-card">

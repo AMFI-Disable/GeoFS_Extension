@@ -11,6 +11,7 @@ import {
   openSidePanelFromAction,
   requestActiveTabTelemetry,
   saveExtensionPatch,
+  saveSettingsPatch,
   subscribeLogbook,
   subscribeSettings,
   type LiveTelemetrySummary
@@ -87,9 +88,9 @@ export function App() {
   const applyFlightPreset = (presetId: FlightModePresetId) => {
     const preset = FLIGHT_MODE_PRESETS[presetId];
     const nextModules = normalizeModuleMutualExclusion(preset.modules);
-    setSettings((prev) => ({ ...prev, ...preset.scriptPatch, modules: nextModules }));
-    void saveExtensionPatch({ modules: nextModules }).then(setSettings);
-    void saveScriptPatch(preset.scriptPatch).then(setSettings);
+    const patch = { ...preset.scriptPatch, modules: nextModules };
+    setSettings((prev) => ({ ...prev, ...patch }));
+    void saveSettingsPatch(patch).then(setSettings);
   };
 
   const applyPreset = (mode: 'all' | 'none') => {

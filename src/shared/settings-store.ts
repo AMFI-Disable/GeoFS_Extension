@@ -228,11 +228,17 @@ export function persistSplitSettings(next: ExtensionSettings): Promise<void> {
   });
 }
 
-export async function saveSettingsPatch(patch: Partial<ExtensionSettings>): Promise<ExtensionSettings> {
-  const current = await loadSplitSettings();
-  const merged = mergeExtensionPatch(current, patch);
-  await persistSplitSettings(merged);
-  return merged;
+let settingsSaveQueue: Promise<ExtensionSettings> = Promise.resolve({ ...DEFAULT_SETTINGS });
+
+export function saveSettingsPatch(patch: Partial<ExtensionSettings>): Promise<ExtensionSettings> {
+  const nextWrite = settingsSaveQueue.catch(() => ({ ...DEFAULT_SETTINGS })).then(async () => {
+    const current = await loadSplitSettings();
+    const merged = mergeExtensionPatch(current, patch);
+    await persistSplitSettings(merged);
+    return merged;
+  });
+  settingsSaveQueue = nextWrite;
+  return nextWrite;
 }
 
 export function saveExtensionPatch(patch: Partial<ExtensionConfig>): Promise<ExtensionSettings> {

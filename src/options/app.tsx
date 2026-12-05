@@ -27,6 +27,7 @@ import {
   requestActiveTabTelemetry,
   saveExtensionPatch,
   saveScriptPatch,
+  saveSettingsPatch,
   subscribeLogbook,
   subscribeSettings,
   type DiagEntry,
@@ -44,6 +45,7 @@ import type { AircraftCategory, AircraftProfile, DomainId } from '../types/modul
 import {
   DEFAULT_SETTINGS,
   FLIGHT_MODE_PRESETS,
+  buildBulkModulesPatch,
   normalizeModuleMutualExclusion,
   splitSettings,
   type ExtensionSettings,
@@ -113,6 +115,7 @@ export function App() {
   const [addonSearch, setAddonSearch] = useState('');
   const [domainFilter, setDomainFilter] = useState<'all' | DomainId>('all');
   const [statusFilter, setStatusFilter] = useState<AddonStatusFilter>('all');
+  const [presetStatus, setPresetStatus] = useState('');
   const [profileStatus, setProfileStatus] = useState('');
 
   const os = detectOsPlatform();
@@ -209,39 +212,29 @@ export function App() {
   const applyFlightPreset = (presetId: FlightModePresetId) => {
     const preset = FLIGHT_MODE_PRESETS[presetId];
     const normalized = normalizeModuleMutualExclusion(preset.modules);
-    patchExt({ modules: normalized });
-    patchScr(preset.scriptPatch);
+    const patch: Partial<ExtensionSettings> = {
+      ...preset.scriptPatch,
+      modules: normalized
+    };
+    const enabledCount = Object.values(normalized).filter(Boolean).length;
+    setSettings((prev) => mergeExtensionPatch(prev, patch));
+    setPresetStatus(`Applied ${preset.label} (${enabledCount}/${MODULE_META.length} active)`);
+    void saveSettingsPatch(patch).then(setSettings);
   };
 
-  const applyPreset = (mode: 'all' | 'ifr' | 'vfr' | 'minimal' | 'none') => {
-    const nextModules: Record<string, boolean> = {};
-    for (const m of MODULE_META) {
-      if (mode === 'all') nextModules[m.id] = true;
-      else if (mode === 'none') nextModules[m.id] = false;
-      else if (mode === 'ifr') {
-        nextModules[m.id] = [
-          'autopilot-pp',
-          'information-display',
-          'checklist-system',
-          'fuel-simulator',
-          'landing-statistics',
-          'flight-path-vector',
-          'realism-pack',
-          'gate-spawner'
-        ].includes(m.id);
-      } else if (mode === 'vfr') {
-        nextModules[m.id] = [
-          'information-display',
-          'landing-statistics',
-          'flight-path-vector',
-          'realism-pack',
-          'gate-spawner'
-        ].includes(m.id);
-      } else {
-        nextModules[m.id] = ['information-display', 'autopilot-pp', 'landing-statistics'].includes(m.id);
-      }
-    }
-    patchExt({ modules: normalizeModuleMutualExclusion(nextModules) });
+  const applyPreset = (mode: 'all' | 'none') => {
+    const normalized = buildBulkModulesPatch(
+      mode,
+      MODULE_META.map((m) => m.id)
+    );
+    const enabledCount = Object.values(normalized).filter(Boolean).length;
+    setSettings((prev) => mergeExtensionPatch(prev, { modules: normalized }));
+    setPresetStatus(
+      mode === 'all'
+        ? `All On (${enabledCount}/${MODULE_META.length} active; Autothrottle yields to AP++)`
+        : `All Off (0/${MODULE_META.length} active)`
+    );
+    void saveSettingsPatch({ modules: normalized }).then(setSettings);
   };
 
   const filteredCatalog = useMemo(() => {
@@ -397,6 +390,7 @@ export function App() {
           <GlobalControls
             settings={settings}
             displayInfo={displayInfo}
+            presetStatus={presetStatus}
             profileStatus={profileStatus}
             onPatchExt={patchExt}
             onApplyFlightPreset={applyFlightPreset}
