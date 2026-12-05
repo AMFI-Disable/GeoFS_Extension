@@ -130,10 +130,12 @@ html[data-surface="options"] body {
 }
 
 html[data-surface="options"] .surface-shell {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 20px 24px 36px;
-  gap: 14px;
+  width: 100%;
+  max-width: none;
+  min-height: 100vh;
+  margin: 0;
+  padding: 16px 20px 28px;
+  gap: 12px;
 }
 
 .header {
@@ -868,8 +870,7 @@ table.data-table td {
   font-variant-numeric: tabular-nums;
 }
 
-body.is-full-tab .surface-shell,
-html[data-surface="options"] .surface-shell {
+body.is-full-tab .surface-shell {
   width: 100%;
   max-width: min(1920px, 98vw);
   margin: 0 auto;
@@ -1068,10 +1069,16 @@ html[data-display-preset="studio-display"][data-surface="options"] body {
   line-height: 1.48;
 }
 
-html[data-display-preset="studio-display"] body.is-full-tab .surface-shell,
-html[data-display-preset="studio-display"][data-surface="options"] .surface-shell {
+html[data-display-preset="studio-display"] body.is-full-tab .surface-shell {
   max-width: min(2360px, 97vw);
   padding: 18px 26px 32px;
+  gap: 14px;
+}
+
+html[data-display-preset="studio-display"][data-surface="options"] .surface-shell {
+  width: 100%;
+  max-width: none;
+  padding: 18px 24px 32px;
   gap: 14px;
 }
 
@@ -1100,10 +1107,14 @@ html[data-display-preset="studio-display"] body.is-full-tab .telemetry-cell-valu
 }
 
 html[data-display-preset="4k"] body.is-full-tab .surface-shell,
-html[data-display-preset="ultrawide"] body.is-full-tab .surface-shell,
+html[data-display-preset="ultrawide"] body.is-full-tab .surface-shell {
+  max-width: min(2360px, 97vw);
+}
+
 html[data-display-preset="4k"][data-surface="options"] .surface-shell,
 html[data-display-preset="ultrawide"][data-surface="options"] .surface-shell {
-  max-width: min(2360px, 97vw);
+  width: 100%;
+  max-width: none;
 }
 
 /* Keystroke Translator Manager Table */
@@ -1250,9 +1261,40 @@ html[data-display-preset="ultrawide"][data-surface="options"] .surface-shell {
 /* --- Redesigned Options Screen (5-Domain Cockpit Configuration) --- */
 .surface-grid-3 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-  align-items: start;
+  align-items: stretch;
+}
+
+.surface-grid-3 > .panel-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.surface-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+@media (min-width: 780px) {
+  .surface-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 860px) {
+  .surface-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .surface-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .options-discovery-bar {
@@ -1292,20 +1334,37 @@ html[data-display-preset="ultrawide"][data-surface="options"] .surface-shell {
 
 .addon-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-  gap: 10px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
+@media (min-width: 760px) {
+  .addon-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1180px) {
+  .addon-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .addon-card {
   display: flex;
   flex-direction: column;
+  height: 100%;
   gap: 8px;
   padding: 12px;
   border-radius: 12px;
   background: var(--surface);
   border: 1px solid var(--border);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.addon-card--expanded {
+  grid-column: 1 / -1;
 }
 
 .addon-card--enabled {
@@ -1325,6 +1384,7 @@ html[data-display-preset="ultrawide"][data-surface="options"] .surface-shell {
 .addon-card-desc {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   gap: 4px;
   font-size: 12px;
   line-height: 1.45;
@@ -1346,6 +1406,11 @@ html[data-display-preset="ultrawide"][data-surface="options"] .surface-shell {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-soft);
+  min-height: 36px;
 }
 
 .addon-advanced {

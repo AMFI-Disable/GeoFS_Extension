@@ -294,7 +294,7 @@ export function App() {
         <div>
           <div class="title">GeoFS_Extension</div>
           <div class="muted-hint">
-            All changes save automatically and sync live with any open GeoFS flight tab.
+            Changes write immediately to chrome.storage and sync to open GeoFS tabs.
           </div>
         </div>
         <div class="chip-group">
@@ -342,7 +342,7 @@ export function App() {
             </div>
           ) : (
             <span style="color:var(--muted)">
-              No GeoFS tab detected. Adjustments are saved and will apply as soon as you open GeoFS.
+              No GeoFS tab open. Settings are stored in chrome.storage and apply on next GeoFS load.
             </span>
           )}
         </div>
@@ -374,19 +374,19 @@ export function App() {
 
       <div class="tabs">
         <button type="button" class={`tab-btn ${tab === 'extension' ? 'active' : ''}`} onClick={() => setTab('extension')}>
-          1. Extension Settings
+          Extension Settings
         </button>
         <button type="button" class={`tab-btn ${tab === 'keyboard' ? 'active' : ''}`} onClick={() => setTab('keyboard')}>
-          2. Keyboard Translator
+          Keyboard Translator
         </button>
         <button type="button" class={`tab-btn ${tab === 'script' ? 'active' : ''}`} onClick={() => setTab('script')}>
-          3. Script Parameters
+          Script Parameters
         </button>
         <button type="button" class={`tab-btn ${tab === 'catalog' ? 'active' : ''}`} onClick={() => setTab('catalog')}>
-          4. Aircraft Catalog &amp; Checklists ({catalog.length})
+          Aircraft Catalog &amp; Checklists ({catalog.length})
         </button>
         <button type="button" class={`tab-btn ${tab === 'logbook' ? 'active' : ''}`} onClick={() => setTab('logbook')}>
-          5. Logbook &amp; Verification ({logbook.length})
+          Logbook &amp; Verification ({logbook.length})
         </button>
       </div>
 
@@ -457,7 +457,7 @@ export function App() {
               return (
                 <div class="panel-card" style="margin-bottom:12px">
                   <div class="muted-hint">
-                    No addons match your current search or filter. Clear the search box or switch back to All Domains.
+                    No matching modules. Clear the search query or select All Domains.
                   </div>
                 </div>
               );
@@ -596,7 +596,7 @@ export function App() {
 
       {tab === 'keyboard' && (
         <div class="panel-card">
-          <div class="section-heading">Dedicated GeoFS V4.0 Keyboard Translator</div>
+          <div class="section-heading">GeoFS V4.0 Keyboard Translator</div>
           <KeyboardWorkspace
             enabled={settings.simKeyTranslatorEnabled}
             osProfile={settings.keyboardOsProfile}

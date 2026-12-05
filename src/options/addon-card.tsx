@@ -49,7 +49,10 @@ export function AddonCard({
   };
 
   return (
-    <div class={`addon-card ${enabled ? 'addon-card--enabled' : ''}`} data-addon-id={addon.id}>
+    <div
+      class={`addon-card ${enabled ? 'addon-card--enabled' : ''} ${expanded && addon.hasAdvanced ? 'addon-card--expanded' : ''}`}
+      data-addon-id={addon.id}
+    >
       <div class="addon-card-top">
         <label class="switch-row addon-switch-row">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0">
@@ -68,7 +71,7 @@ export function AddonCard({
       <div class="addon-card-desc">
         <div>{addon.summary}</div>
         <div class="muted-hint">
-          <strong>Solves:</strong> {addon.solves}
+          <strong>Effect:</strong> {addon.solves}
         </div>
       </div>
 
@@ -97,6 +100,7 @@ export function AddonCard({
             Reset Addon
           </button>
         )}
+        {!addon.hasAdvanced && !customized && <span class="muted-hint">Toggle only</span>}
       </div>
 
       {expanded && addon.hasAdvanced && (

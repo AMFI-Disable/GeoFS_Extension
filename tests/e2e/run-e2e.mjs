@@ -158,6 +158,51 @@ async function run() {
     assert.equal(await optionsPage.title(), 'GeoFS_Extension');
     assert.equal(await optionsPage.locator('.header .title').textContent(), 'GeoFS_Extension');
     assert.equal(await optionsPage.locator('[data-domain-section]').count(), 5, 'Expected all 5 domain sections');
+    const optionsLayoutAudit = await optionsPage.evaluate(() => {
+      const tabTexts = Array.from(document.querySelectorAll('.tabs .tab-btn')).map((el) => (el.textContent || '').trim());
+      const shell = document.querySelector('.surface-shell');
+      const shellRect = shell ? shell.getBoundingClientRect() : null;
+      const globalCards = Array.from(document.querySelectorAll('.surface-grid-3 > .panel-card')).map((el) =>
+        el.getBoundingClientRect().height
+      );
+      const flightControlCards = Array.from(
+        document.querySelectorAll('[data-domain-section="flight-control"] .addon-card')
+      ).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { height: r.height, top: r.top };
+      });
+      return {
+        tabTexts,
+        shellWidth: shellRect?.width || 0,
+        clientWidth: document.documentElement.clientWidth,
+        globalCards,
+        flightControlCards
+      };
+    });
+    assert(
+      optionsLayoutAudit.tabTexts.length === 5 && optionsLayoutAudit.tabTexts.every((t) => !/^\d+\./.test(t)),
+      `Expected 5 unnumbered tab labels, got ${JSON.stringify(optionsLayoutAudit.tabTexts)}`
+    );
+    assert(
+      optionsLayoutAudit.clientWidth >= 1200 &&
+        Math.abs(optionsLayoutAudit.shellWidth - optionsLayoutAudit.clientWidth) <= 2,
+      `Expected options .surface-shell (${optionsLayoutAudit.shellWidth}) to span full viewport clientWidth (${optionsLayoutAudit.clientWidth})`
+    );
+    assert(
+      optionsLayoutAudit.globalCards.length === 3 &&
+        Math.max(...optionsLayoutAudit.globalCards) - Math.min(...optionsLayoutAudit.globalCards) <= 1,
+      `Expected equal-height global control cards, got ${JSON.stringify(optionsLayoutAudit.globalCards)}`
+    );
+    assert(
+      optionsLayoutAudit.flightControlCards.length === 3 &&
+        Math.max(...optionsLayoutAudit.flightControlCards.map((c) => c.height)) -
+          Math.min(...optionsLayoutAudit.flightControlCards.map((c) => c.height)) <=
+          1 &&
+        Math.max(...optionsLayoutAudit.flightControlCards.map((c) => c.top)) -
+          Math.min(...optionsLayoutAudit.flightControlCards.map((c) => c.top)) <=
+          1,
+      `Expected equal-height aligned flight-control addon cards, got ${JSON.stringify(optionsLayoutAudit.flightControlCards)}`
+    );
     await optionsPage.fill('input[aria-label="Search addons"]', 'glideslope');
     assert.equal(await optionsPage.locator('[data-addon-id]').count(), 1, 'Search should narrow to Flight Path Vector');
     await optionsPage.fill('input[aria-label="Search addons"]', '');

@@ -101,7 +101,7 @@ export function GlobalControls({
             <option value="laptop">Laptop (0.9x)</option>
           </select>
         </div>
-        <div class="preset-row" style="margin-top:4px">
+        <div class="preset-row" style="margin-top:auto;padding-top:8px">
           <button type="button" class="btn-sm btn-accent" onClick={() => onApplyFlightPreset('standard')}>
             Standard
           </button>
@@ -191,7 +191,7 @@ export function GlobalControls({
       <div class="panel-card">
         <div class="section-heading">Schema v{SETTINGS_SCHEMA_VERSION} Profile Backup &amp; Reset</div>
         <div class="muted-hint" style="margin-bottom:6px;">
-          Export validated Schema v{SETTINGS_SCHEMA_VERSION} settings, restore from backup JSON (v1, v2, or legacy flat), or reset to defaults.
+          Export or import Schema v{SETTINGS_SCHEMA_VERSION} JSON (accepts v1, v2, and flat profiles), or restore factory defaults.
         </div>
         <div class="chip-group" style="margin-bottom:8px">
           <button
