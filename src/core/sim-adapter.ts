@@ -406,7 +406,7 @@ export class SimAdapter {
         let overlay = this.cachedCrashEl;
         if (!overlay || !overlay.isConnected) {
           const found = document.querySelector('.geofs-crash, .geofs-crash-overlay');
-          overlay = found instanceof HTMLElement ? found : null;
+          overlay = typeof HTMLElement !== 'undefined' && found instanceof HTMLElement ? found : null;
           this.cachedCrashEl = overlay;
         }
         if (overlay) {

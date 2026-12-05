@@ -52,8 +52,7 @@ import {
   type FlightModePresetId,
   type KeybindConfig,
   type KeyboardOsProfile,
-  type LandingRecord,
-  type MacKeyboardType
+  type LandingRecord
 } from '../types/settings';
 import {
   DOMAIN_META,
@@ -496,115 +495,86 @@ export function App() {
               );
             });
           })()}
-
-          <div class="panel-card" style="margin-top:8px">
-            <div class="section-heading">Keyboard &amp; OS Adapter ({effectiveOs.toUpperCase()})</div>
-
-            <div class="surface-grid-2">
-              <div>
-                <div class="field-row">
-                  <HelpLabel label="OS Keyboard Profile" tip={SETTING_TIPS.keyboardOsProfile} />
-                  <select
-                    aria-label="OS Keyboard Profile"
-                    value={settings.keyboardOsProfile}
-                    onChange={(e) =>
-                      patchExt({ keyboardOsProfile: (e.target as HTMLSelectElement).value as KeyboardOsProfile })
-                    }
-                  >
-                    <option value="auto">Auto ({os.toUpperCase()})</option>
-                    <option value="mac">macOS</option>
-                    <option value="windows">Windows</option>
-                    <option value="linux">Linux</option>
-                  </select>
-                </div>
-
-                {effectiveOs === 'mac' && (
-                  <div class="field-row">
-                    <HelpLabel label="Mac Keyboard Hardware" tip={SETTING_TIPS.macKeyboardType} />
-                    <select
-                      aria-label="Mac Keyboard Hardware"
-                      value={settings.macKeyboardType ?? ''}
-                      onChange={(e) => {
-                        const val = (e.target as HTMLSelectElement).value;
-                        patchExt({ macKeyboardType: val ? (val as MacKeyboardType) : null });
-                      }}
-                    >
-                      <option value="">Select Mac keyboard...</option>
-                      <option value="macbook">MacBook / Compact (No Numpad or Del)</option>
-                      <option value="magic">Apple Magic (With Numpad &amp; Forward Del)</option>
-                    </select>
-                  </div>
-                )}
-
-                <label class="switch-row">
-                  <HelpLabel label="Sim Keystroke Translator" tip={SETTING_TIPS.simKeyTranslatorEnabled} />
-                  <input
-                    type="checkbox"
-                    checked={settings.simKeyTranslatorEnabled}
-                    onChange={(e) => patchExt({ simKeyTranslatorEnabled: (e.target as HTMLInputElement).checked })}
-                  />
-                </label>
-              </div>
-
-              <div>
-                <div class="section-heading" style="margin-top:0">
-                  Extension Shortcuts (Click Record or Type)
-                </div>
-                {(Object.keys(settings.keybindings) as Array<keyof KeybindConfig>).map((k) => {
-                  const collision = detectGeoFSKeyCollision(settings.keybindings[k]);
-                  const isRec = recordingKey === k;
-                  return (
-                    <div class="field-col" key={k} style="gap:2px">
-                      <div class="field-row">
-                        <span>{KEYBIND_LABELS[k] ?? k}</span>
-                        <div style="display:flex;gap:4px;align-items:center">
-                          <input
-                            type="text"
-                            style={`width:110px;text-align:right;${collision ? 'border-color:#ef4444' : ''}`}
-                            value={formatComboForOs(settings.keybindings[k], effectiveOs)}
-                            onChange={(e) =>
-                              patchExt({
-                                keybindings: {
-                                  ...settings.keybindings,
-                                  [k]: normalizeComboString((e.target as HTMLInputElement).value)
-                                }
-                              })
-                            }
-                          />
-                          <button
-                            type="button"
-                            class={`chip-btn ${isRec ? 'active' : ''}`}
-                            onClick={() => setRecordingKey(isRec ? null : k)}
-                          >
-                            {isRec ? 'Press keys...' : 'Record'}
-                          </button>
-                        </div>
-                      </div>
-                      {collision && <div style="font-size:10px;color:#ef4444;text-align:right">{collision}</div>}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
         </div>
       )}
 
       {tab === 'keyboard' && (
-        <div class="panel-card">
-          <div class="section-heading">GeoFS V4.0 Keyboard Translator</div>
-          <KeyboardWorkspace
-            enabled={settings.simKeyTranslatorEnabled}
-            osProfile={settings.keyboardOsProfile}
-            effectiveOs={effectiveOs}
-            macKeyboardType={settings.macKeyboardType}
-            simKeyRemaps={settings.simKeyRemaps}
-            extensionKeybindings={settings.keybindings}
-            lastTranslation={live?.lastTranslation}
-            onToggleEnabled={(enabled) => patchExt({ simKeyTranslatorEnabled: enabled })}
-            onChangeRemaps={(nextRemaps) => patchExt({ simKeyRemaps: nextRemaps })}
-            onChangeMacKeyboardType={(macKeyboardType) => patchExt({ macKeyboardType })}
-          />
+        <div class="field-col" style="gap:12px">
+          <div class="panel-card" data-keyboard-shortcuts-card>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border-soft);padding-bottom:8px">
+              <div class="section-heading" style="margin:0;border:none;padding:0">
+                Extension Shortcuts &amp; OS Profile ({effectiveOs.toUpperCase()})
+              </div>
+              <div class="field-row" style="gap:8px">
+                <HelpLabel label="OS Keyboard Profile" tip={SETTING_TIPS.keyboardOsProfile} />
+                <select
+                  aria-label="OS Keyboard Profile"
+                  value={settings.keyboardOsProfile}
+                  onChange={(e) =>
+                    patchExt({ keyboardOsProfile: (e.target as HTMLSelectElement).value as KeyboardOsProfile })
+                  }
+                >
+                  <option value="auto">Auto ({os.toUpperCase()})</option>
+                  <option value="mac">macOS</option>
+                  <option value="windows">Windows</option>
+                  <option value="linux">Linux</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="surface-grid-2">
+              {(Object.keys(settings.keybindings) as Array<keyof KeybindConfig>).map((k) => {
+                const collision = detectGeoFSKeyCollision(settings.keybindings[k]);
+                const isRec = recordingKey === k;
+                return (
+                  <div class="field-col" key={k} style="gap:2px">
+                    <div class="field-row">
+                      <span>{KEYBIND_LABELS[k] ?? k}</span>
+                      <div style="display:flex;gap:4px;align-items:center">
+                        <input
+                          type="text"
+                          style={`width:110px;text-align:right;${collision ? 'border-color:#ef4444' : ''}`}
+                          value={formatComboForOs(settings.keybindings[k], effectiveOs)}
+                          onChange={(e) =>
+                            patchExt({
+                              keybindings: {
+                                ...settings.keybindings,
+                                [k]: normalizeComboString((e.target as HTMLInputElement).value)
+                              }
+                            })
+                          }
+                        />
+                        <button
+                          type="button"
+                          class={`chip-btn ${isRec ? 'active' : ''}`}
+                          onClick={() => setRecordingKey(isRec ? null : k)}
+                        >
+                          {isRec ? 'Press keys...' : 'Record'}
+                        </button>
+                      </div>
+                    </div>
+                    {collision && <div style="font-size:10px;color:#ef4444;text-align:right">{collision}</div>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="section-heading">GeoFS V4.0 Keyboard Translator</div>
+            <KeyboardWorkspace
+              enabled={settings.simKeyTranslatorEnabled}
+              osProfile={settings.keyboardOsProfile}
+              effectiveOs={effectiveOs}
+              macKeyboardType={settings.macKeyboardType}
+              simKeyRemaps={settings.simKeyRemaps}
+              extensionKeybindings={settings.keybindings}
+              lastTranslation={live?.lastTranslation}
+              onToggleEnabled={(enabled) => patchExt({ simKeyTranslatorEnabled: enabled })}
+              onChangeRemaps={(nextRemaps) => patchExt({ simKeyRemaps: nextRemaps })}
+              onChangeMacKeyboardType={(macKeyboardType) => patchExt({ macKeyboardType })}
+            />
+          </div>
         </div>
       )}
 

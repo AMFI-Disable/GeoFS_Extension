@@ -228,20 +228,20 @@ describe('bootUserscript standalone runtime, aircraft switch & WebGL recovery', 
     expect(resA.delegated).toBe(false);
     expect(resB.delegated).toBe(false);
     // Allow microtasks from manager.enable() to settle
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
 
     // Only ONE shared RAF loop is scheduled
     expect(rafQueue.length).toBe(1);
     expect(addedStages.length).toBe(1);
 
     // Tick 1: ac1 becomes ready
-    rafQueue[0](1000);
+    const t0 = performance.now() + 1000;
+    rafQueue[0](t0);
     expect(lifecycle).toContain('ready:1');
 
     // Switch to ac2
     (window as unknown as { geofs: { aircraft: { instance: unknown } } }).geofs.aircraft.instance = ac2;
-    rafQueue[1](1020);
+    rafQueue[1](t0 + 20);
     expect(lifecycle).toContain('teardown:1');
     expect(lifecycle).toContain('ready:2');
 

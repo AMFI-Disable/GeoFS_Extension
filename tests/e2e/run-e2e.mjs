@@ -255,6 +255,16 @@ async function run() {
     await optionsPage.fill('input[aria-label="Search addons"]', '');
     assert.equal(await optionsPage.locator('[data-addon-id]').count(), 14, 'Clearing search should restore all 14 addons');
     await assertNoHorizontalOverflow(optionsPage, 'options-tab1');
+    assert.equal(
+      await optionsPage.locator('select[aria-label="OS Keyboard Profile"]').count(),
+      0,
+      'OS Keyboard Profile should not be duplicated on Extension Settings'
+    );
+    assert.equal(
+      await optionsPage.locator('[data-keyboard-shortcuts-card]').count(),
+      0,
+      'Extension Shortcuts card should not be rendered on Extension Settings'
+    );
 
     // Verify Standard, Airliner IFR, Casual, All On, and All Off preset/bulk buttons end-to-end + reload persistence
     const presetChecks = [
@@ -337,6 +347,18 @@ async function run() {
         await checkbox.check();
       }
     }
+
+    // Visit Keyboard Translator tab (merged OS Profile, Extension Shortcuts & V4.0 Translator)
+    await optionsPage.click('button:has-text("Keyboard Translator")');
+    await optionsPage.waitForSelector('[data-keyboard-shortcuts-card]');
+    await optionsPage.waitForSelector('select[aria-label="OS Keyboard Profile"]');
+    assert.equal(
+      await optionsPage.locator('[data-keyboard-shortcuts-card] button:has-text("Record")').count(),
+      8,
+      'Expected all 8 extension shortcut Record buttons inside Keyboard Translator tab'
+    );
+    await optionsPage.waitForSelector('text=Enable Keyboard Translator');
+    await assertNoHorizontalOverflow(optionsPage, 'options-tab-keyboard');
 
     // Visit Script Parameters tab
     await optionsPage.click('button:has-text("Script Parameters")');
